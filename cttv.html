@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<title>Come to the Valley</title>
+<meta name="claude:search" content="Come to the Valley, a daily puzzle game set on San Francisco transit. A boy in a blue beanie carries a dog treat and rides buses and trains across an unlabelled city map while his long little dog Tock follows on whatever comes next. The player reads a departure board, picks a line or walks, and chooses a stop to get off at. Results are minutes and transfers, to compare with friends. A daily transit knowledge puzzle with cartoon drawings.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--page:light-dark(#fff,#161616);--ink:light-dark(#111,#eee);--grey:light-dark(#666,#a0a0a0);--rule:light-dark(#ccc,#444);--water:light-dark(#b5d8e6,#14303d);--land:light-dark(#fff,#333);--park:light-dark(#cfe3bd,#35492f);--street:light-dark(#dcdcd8,#484848);--shore:light-dark(#d3e9f1,#1d4152)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.35 "Helvetica Neue",Helvetica,Arial,sans-serif;display:grid;grid-template:auto minmax(200px,42%) minmax(0,1fr)/minmax(0,1fr)}
+header{padding:0 16px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 16px}
+nav{grid-column:1/-1;display:flex;gap:14px;align-items:center}nav button{padding:0;min-height:44px;color:var(--grey)}nav strong{margin-right:auto;white-space:nowrap}
+dialog{width:min(440px,calc(100vw - 32px));max-height:88vh;overflow:auto;border:1px solid var(--ink);padding:16px;background:var(--page);color:var(--ink)}dialog::backdrop{background:#0008}dialog h2{font-size:20px}dialog ol{padding-left:20px;margin:12px 0 0}dialog li{border:0;padding:0 0 8px 4px}
+nav [aria-pressed=true]{color:var(--ink);font-weight:700}
+h1,h2,p{margin:0;font-size:inherit}h1{font-size:20px;line-height:1.2}#tally{white-space:nowrap}#about{grid-column:1/-1;font-size:15px;color:var(--grey)}small{display:block;color:var(--grey);font-weight:400}
+#map{position:relative;overflow:hidden;background:var(--water)}#svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+#panel{padding:12px 16px 20px;overflow-y:auto}#panel p{margin-top:4px}
+ul{list-style:none;margin:8px 0 0;padding:0}li{border-top:1px solid var(--rule)}
+button{font:inherit;color:inherit;background:none;border:0;border-radius:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+li>*{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:44px;padding:4px 0;text-align:left}
+li>.name{grid-template-columns:minmax(0,1fr) auto}
+.late{color:var(--grey)}.late i{opacity:.55}.dog,[aria-current=true]{font-weight:700}.dog svg{width:46px;height:24px}
+.scene{display:block;width:100%;max-width:520px;margin-top:12px}.more{color:var(--grey);text-decoration:underline;grid-template-columns:1fr!important}
+.wag{animation:wag .28s infinite alternate ease-in-out;transform-origin:20px 44px}@keyframes wag{from{transform:rotate(-9deg)}to{transform:rotate(13deg)}}
+.run .l1,.run .l2{animation:leg .16s infinite alternate linear;transform-box:fill-box;transform-origin:50% 0}.run .l2{animation-direction:alternate-reverse}@keyframes leg{from{transform:rotate(-26deg)}to{transform:rotate(26deg)}}
+.step{animation:step .3s infinite alternate ease-in-out}@keyframes step{from{transform:rotate(-3deg)}to{transform:translateY(-3px) rotate(3deg)}}
+.roll{animation:roll 5s linear infinite}@keyframes roll{to{transform:translateX(-360px)}}.bob{animation:bob .3s infinite alternate ease-in-out}@keyframes bob{to{transform:translateY(-1.5px)}}
+.leap{animation:leap 1.1s .2s both cubic-bezier(.3,.6,.4,1)}@keyframes leap{0%{transform:translate(-230px,0)}55%{transform:translate(-80px,0)}80%{transform:translate(-26px,-34px)}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+i{font-style:normal;font-weight:700;color:#fff;text-align:center;line-height:28px;height:28px}i.train{width:28px;border-radius:50%}
+.act{border:1px solid var(--ink);padding:10px 14px;min-height:44px;margin:14px 8px 0 0}
+@media(min-width:800px){body{grid-template:auto minmax(0,1fr)/minmax(0,3fr) minmax(300px,2fr)}header{grid-column:1/-1}}
+</style></head><body>
+<header><nav><strong>Come to the Valley</strong><button id="b-day">Today</button><button id="b-pr">Practice</button><button id="b-how">Help</button></nav><h1 id="goal"></h1><p id="tally"></p><p id="about"></p></header>
+<div id="map"><svg id="svg" role="img" aria-label="Map of San Francisco without labels, showing the boy, the dog and the finish"></svg></div>
+<main id="panel"></main>
+<dialog id="how" aria-labelledby="how-t">
+  <div id="pals"></div>
+  <h2 id="how-t">Come to the Valley</h2>
+  <ol>
+    <li>You have a treat and Tock wants it. Get to the flag before he catches you.</li>
+    <li>Pick a ride from the board, then pick your stop. Or walk. Waiting and riding use up minutes. Thinking doesn't.</li>
+    <li>Tock follows your trail stop by stop, on the next ride that gets him there or on foot. He runs twice as fast as you walk.</li>
+    <li>The board shows when Tock reaches you. Anything after that leaves too late.</li>
+  </ol>
+  <p>Today's puzzle is the same for everyone and you get one try. Compare your minutes and transfers with friends. Practice puzzles are random, and you can play as many as you like.</p>
+  <button class="act" id="how-x">Play</button>
+</dialog>
+<script>
+/* Come to the Valley: the city, the lines and the rules. No drawing in here.
+   Stops are the main ones only, placed approximately. Neighbouring stops a block or two apart are merged.
+   Frequencies are SFMTA's published weekday midday ones. */
+const STOPS = {
+  EMB:['Embarcadero Station',37.7930,-122.3969], FER:['Ferry Building',37.7955,-122.3935], MTG:['Montgomery Station',37.7891,-122.4016],
+  PWL:['Powell Station',37.7846,-122.4077], CIV:['Civic Center Station',37.7795,-122.4140], VNS:['Van Ness Station',37.7752,-122.4193],
+  CHM:['Church & Market',37.7672,-122.4290], CHD:['Church & Duboce',37.7695,-122.4292], CAS:['Castro & Market',37.7625,-122.4352],
+  DUN:['Duboce & Noe',37.7693,-122.4337], COL:['Carl & Cole',37.7659,-122.4500], UCS:['UCSF Parnassus',37.7636,-122.4583],
+  J9:['9th Ave & Judah',37.7622,-122.4663], J19:['19th Ave & Judah',37.7617,-122.4772], JSU:['Sunset Blvd & Judah',37.7611,-122.4953],
+  J46:['46th Ave & Judah',37.7604,-122.5063], JLP:['Ocean Beach',37.7602,-122.5092], FOL:['Embarcadero & Folsom',37.7906,-122.3896],
+  BRN:['Embarcadero & Brannan',37.7846,-122.3882], KNG:['The ballpark, 2nd & King',37.7797,-122.3900], CAL:['Caltrain, 4th & King',37.7764,-122.3943],
+  C16:['Church & 16th St',37.7646,-122.4287], DOL:['Dolores Park',37.7611,-122.4284], C24:['Church & 24th St',37.7516,-122.4274],
+  C30:['Church & 30th St',37.7421,-122.4266], GLN:['Glen Park Station',37.7331,-122.4338], BAL:['Balboa Park Station',37.7217,-122.4474],
+  CCC:['City College',37.7238,-122.4530], SFC:['St Francis Circle',37.7349,-122.4713], WPT:['West Portal Station',37.7411,-122.4657],
+  FHS:['Forest Hill Station',37.7483,-122.4590], T19:['19th Ave & Taraval',37.7431,-122.4757], TSU:['Sunset Blvd & Taraval',37.7424,-122.4942],
+  T46:['46th Ave & Taraval',37.7418,-122.5048], ZOO:['San Francisco Zoo',37.7362,-122.5046], STN:['Stonestown',37.7273,-122.4748],
+  SFS:['SF State',37.7212,-122.4751], RAN:['Randolph & Arch',37.7143,-122.4671], BRD:['Broad & Plymouth',37.7132,-122.4560],
+  CHI:['Chinatown',37.7946,-122.4082], MOS:['Moscone Center',37.7822,-122.4010], CHA:['Chase Center',37.7685,-122.3893],
+  DPT:['Dogpatch, 3rd & 23rd St',37.7553,-122.3879], T3E:['3rd St & Evans',37.7427,-122.3881], PAL:['3rd St & Palou',37.7339,-122.3909],
+  GIL:['3rd St & Gilman',37.7224,-122.3955], ARL:['Bayshore & Arleta',37.7124,-122.4025], SUN:['Sunnydale',37.7089,-122.4052],
+  WHF:["Fisherman's Wharf",37.8076,-122.4155], P39:['Pier 39',37.8081,-122.4100], EXP:['The Exploratorium',37.8008,-122.3984],
+  HYB:['Aquatic Park, Hyde & Beach',37.8064,-122.4206], NPV:['Van Ness & North Point',37.8052,-122.4253], FMC:['Marina & Laguna',37.8047,-122.4313],
+  VNU:['Van Ness & Union',37.7988,-122.4239], CHF:['Fillmore & Chestnut',37.8004,-122.4362], UNF:['Fillmore & Union',37.7971,-122.4356],
+  DVC:['Divisadero & Chestnut',37.8001,-122.4420], CRF:['Crissy Field',37.8037,-122.4640], LYU:['Lyon & Greenwich',37.7984,-122.4467],
+  GGB:['Golden Gate Bridge',37.8066,-122.4752], PTC:['Presidio Transit Center',37.8018,-122.4566], CPR:['Presidio Ave & California',37.7872,-122.4467],
+  CDV:['Divisadero & California',37.7880,-122.4406], CFI:['Fillmore & Sacramento',37.7894,-122.4340], VNC:['Van Ness & California',37.7909,-122.4226],
+  PCA:['Powell & California',37.7920,-122.4094], LOM:['Lombard & Hyde',37.8021,-122.4191], VNG:['Van Ness & Geary',37.7857,-122.4216],
+  VNM:['City Hall',37.7803,-122.4202], FMG:['Japantown, Fillmore & Geary',37.7843,-122.4330], FMM:['Fillmore & McAllister',37.7785,-122.4319],
+  HFI:['Haight & Fillmore',37.7720,-122.4304], HDV:['Haight & Divisadero',37.7712,-122.4371], DMC:['Divisadero & McAllister',37.7776,-122.4385],
+  DGE:['Divisadero & Geary',37.7832,-122.4396], JFI:['Fillmore & Jackson',37.7929,-122.4348], CA24:['Castro & 24th St',37.7513,-122.4339],
+  M16:['16th St & Mission',37.7650,-122.4197], M24:['24th St & Mission',37.7522,-122.4184], M30:['Mission & 30th St',37.7423,-122.4220],
+  COR:['Bernal Heights, Cortland',37.7391,-122.4162], BYC:['Bayshore & Cortland',37.7397,-122.4073], SBS:['San Bruno & Silver',37.7325,-122.4057],
+  SBM:['San Bruno & Mansell',37.7199,-122.4018], MSI:['Mission & Silver',37.7287,-122.4313], MOC:['Mission & Persia',37.7233,-122.4357],
+  MGE:['Mission & Geneva',37.7163,-122.4410], TOP:['Top of the Hill, Daly City',37.7067,-122.4587], DCB:['Daly City Station',37.7061,-122.4690],
+  MUN:['Munich & Geneva',37.7125,-122.4345], HMA:['Haight & Masonic',37.7703,-122.4453], FUM:['Masonic & Fulton',37.7756,-122.4464],
+  GMA:['Masonic & Geary',37.7820,-122.4473], HST:['Haight & Stanyan',37.7693,-122.4531], FST:['Stanyan & Fulton',37.7746,-122.4547],
+  L9:['9th Ave & Lincoln',37.7659,-122.4663], L19:['19th Ave & Lincoln',37.7653,-122.4772], N19:['19th Ave & Noriega',37.7543,-122.4767],
+  NSU:['Sunset Blvd & Noriega',37.7537,-122.4950], N46:['46th Ave & Noriega',37.7531,-122.5058], NOR:['48th Ave & Ortega',37.7514,-122.5079],
+  ACS:['Academy of Sciences',37.7707,-122.4668], F8:['8th Ave & Fulton',37.7734,-122.4656], FPP:['Park Presidio & Fulton',37.7728,-122.4716],
+  F25:['25th Ave & Fulton',37.7722,-122.4838], LPF:['La Playa & Fulton',37.7716,-122.5100], G6:['6th Ave & Geary',37.7810,-122.4644],
+  C6:['6th Ave & California',37.7849,-122.4646], ARG:['Arguello & Geary',37.7813,-122.4588], ARC:['Arguello & California',37.7857,-122.4592],
+  CPP:['Park Presidio & California',37.7845,-122.4722], GPP:['Park Presidio & Geary',37.7807,-122.4718], C25:['25th Ave & California',37.7839,-122.4849],
+  G25:['25th Ave & Geary',37.7801,-122.4846], G33:['33rd Ave & Geary',37.7797,-122.4932], LND:["Lands End",37.7799,-122.5093],
+  LEG:['Legion of Honor',37.7846,-122.5007], BKB:['Baker Beach',37.7903,-122.4817], Q19:['19th Ave & Quintara',37.7486,-122.4763],
+  QSU:['Sunset Blvd & Quintara',37.7480,-122.4946], Q46:['46th Ave & Quintara',37.7476,-122.5054], GHR:['Great Highway & Rivera',37.7458,-122.5072],
+  LKS:['Lakeshore',37.7336,-122.4945], PTP:["Portola & O'Shaughnessy",37.7461,-122.4512], P16:['Potrero & 16th St',37.7658,-122.4075],
+  WSQ:['Washington Square',37.8003,-122.4102], COI:['Coit Tower',37.8024,-122.4058], TI:['Treasure Island',37.8255,-122.3712],
+  MPL:['Monterey & Plymouth',37.7316,-122.4562], FOE:['Monterey & Foerster',37.7314,-122.4487], SLO:['19th Ave & Sloat',37.7345,-122.4750],
+  MMU:['Mission & Richland',37.7357,-122.4240], CRE:['Crescent & Folsom',37.7349,-122.4130], CFO:['Cortland & Folsom',37.7392,-122.4118],
+  ING:['Palou & Ingalls',37.7295,-122.3835], NRD:['Northridge & Harbor',37.7303,-122.3762], HUD:['Hudson & Ingalls',37.7345,-122.3800],
+  GAL:['Hunters Point Shipyard',37.7280,-122.3700], EVK:['Evans & Middle Point',37.7380,-122.3812], DH20:['De Haro & 20th St',37.7596,-122.4014],
+  R16:['16th St & Rhode Island',37.7660,-122.4028], S7F:['7th St & Folsom',37.7762,-122.4076], GLK:['Geary & Larkin',37.7862,-122.4180],
+  LVG:['Geary & Leavenworth',37.7869,-122.4147], VNP:['Van Ness & Pacific',37.7947,-122.4232], HJA:['Hyde & Pacific',37.7949,-122.4180],
+  CCF:['Cesar Chavez & Folsom',37.7484,-122.4139], CCM:['Mission & Cesar Chavez',37.7480,-122.4185], FO24:['24th St & Folsom',37.7524,-122.4143],
+  B24:['24th St & Bryant',37.7528,-122.4095], F16:['16th St & Folsom',37.7654,-122.4153], F11:['Folsom & 11th St',37.7722,-122.4130],
+  Q14:['14th Ave & Quintara',37.7488,-122.4707], HAD:['Divisadero & Hayes',37.7750,-122.4380], HAF:['Fillmore & Hayes',37.7753,-122.4311],
+  VIC:['30th Ave & Vicente',37.7392,-122.4878], T30:['30th Ave & Taraval',37.7427,-122.4878], B33:['33rd Ave & Balboa',37.7757,-122.4927],
+  B25:['25th Ave & Balboa',37.7763,-122.4842], BPP:['Park Presidio & Balboa',37.7769,-122.4717], B6:['6th Ave & Balboa',37.7773,-122.4642],
+  TAR:['Arguello & Turk',37.7777,-122.4585], TMA:['Masonic & Turk',37.7787,-122.4468], DED:['Divisadero & Eddy',37.7805,-122.4391],
+  FED:['Fillmore & Eddy',37.7811,-122.4325], VED:['Van Ness & Eddy',37.7826,-122.4210], DIH:['Diamond Heights',37.7440,-122.4385],
+  CLP:['Portola & Clipper',37.7469,-122.4443], BPR:['Brazil & Prague',37.7193,-122.4268], FEU:['Felton & University',37.7275,-122.4110],
+  SBA:['San Bruno & Bacon',37.7273,-122.4035], C18:['18th St & Connecticut',37.7625,-122.3973], EXE:['Executive Park',37.7110,-122.3935],
+  VVM:['Visitacion & Sawyer',37.7140,-122.4135], PKM:['Parkmerced',37.7183,-122.4790], LKJ:['Lake Merced, John Muir Dr',37.7125,-122.4925],
+  MID:['Midtown Terrace',37.7522,-122.4540], BUR:['Twin Peaks, Burnett',37.7545,-122.4452], P24:['Potrero & 24th St',37.7530,-122.4063], PTH:['Wisconsin & 25th St',37.7525,-122.3990], MTC:['Market & Clayton',37.7588,-122.4440]
+};
+/* id: [kind, colour, minutes between vehicles, km/h, sign when running down the list, sign when running back up it, stops]
+   A [lat,lon] pair in the list is a bend in the road, not a stop. */
+const LINES = {
+  J:['train','#c8691b',15,17,'Balboa Park','Downtown','EMB MTG PWL CIV VNS CHD CHM C16 DOL C24 C30 GLN BAL'],
+  K:['train','#3f7f98',10,20,'Balboa Park','Downtown','EMB MTG PWL CIV VNS CHM CAS FHS WPT SFC CCC BAL'],
+  L:['train','#93358d',8,19,'SF Zoo','Downtown','EMB MTG PWL CIV VNS CHM CAS FHS WPT T19 T30 TSU T46 ZOO'],
+  M:['train','#0b8a4d',10,20,'Balboa Park via Ocean View','Downtown','EMB MTG PWL CIV VNS CHM CAS FHS WPT SFC STN SFS RAN BRD BAL'],
+  N:['train','#1b5fa8',10,17,'Ocean Beach','Caltrain via Downtown','CAL KNG BRN FOL EMB MTG PWL CIV VNS CHD DUN COL UCS J9 J19 JSU J46 JLP'],
+  T:['train','#c22a45',10,17,'Sunnydale','Chinatown','CHI PWL MOS CAL CHA DPT T3E PAL GIL ARL SUN'],
+  F:['train','#9a7b12',12,11,'Castro',"Fisherman's Wharf",'WHF P39 EXP FER EMB MTG PWL CIV VNS CHM CAS'],
+  PH:['cable','#7a3b1d',10,10,'Hyde & Beach','Powell & Market','PWL PCA 37.7950,-122.4100 HJA LOM HYB'],
+  C:['cable','#7a3b1d',10,10,'Van Ness Ave','Market St','EMB PCA VNC'],
+  PM:['cable','#7a3b1d',10,10,'Taylor & Bay','Powell & Market','PWL PCA 37.7950,-122.4100 WSQ WHF'],
+  2:['bus','#3b5bb5',20,12,'Presidio & California','Downtown','FER EMB MTG PWL LVG GLK VNG FMG DGE CPR'],
+  '5R':['bus','#4b5d23',10,17,'Ocean Beach','Downtown','MTG PWL CIV VNM FMM DMC FUM F8 FPP F25 LPF'],
+  6:['bus','#a34a18',20,13,'Inner Sunset','Civic Center','CIV VNM HAF HAD 37.7738,-122.4460 HMA COL UCS J9 Q14'],
+  '9R':['bus','#0f7373',12,18,'Visitacion Valley','Downtown','MTG PWL CIV VNS P16 P24 SBS SBA SBM ARL SUN'],
+  12:['bus','#1f6f8b',20,12,'The Mission','Nob Hill','VNP HJA CHI 37.7972,-122.4015 EMB FOL MOS S7F F11 F16 FO24 CCF CCM'],
+  '14R':['bus','#96447c',12,16,'Daly City Station','Downtown','EMB MTG PWL CIV VNS M16 M24 M30 MSI MGE DCB'],
+  15:['bus','#b0305f',12,17,'Hunters Point','Downtown','MTG MOS 37.7790,-122.3935 CHA DPT T3E HUD NRD ING PAL'],
+  19:['bus','#2f6b4f',15,12,'Hunters Point',"Fisherman's Wharf",'HYB NPV VNU VNP VNC GLK CIV S7F R16 DH20 PTH T3E EVK GAL'],
+  23:['bus','#8a3d2b',20,16,'Bayview','SF Zoo','ZOO LKS SLO SFC MPL FOE GLN MMU CRE BYC 37.7425,-122.3990 PAL ING'],
+  25:['bus','#7b4bb3',20,34,'Treasure Island','Downtown','EMB 37.7885,-122.3880 37.8090,-122.3660 TI'],
+  27:['bus','#6b5a1e',17,12,'The Mission','Russian Hill','VNP HJA LVG CIV S7F F11 F16 37.7655,-122.4105 B24 CCF CCM M24'],
+  '28R':['bus','#a8324a',12,23,'Daly City Station','California & 7th Ave','C6 CPP GPP L19 J19 T19 STN SFS DCB'],
+  31:['bus','#3b5bb5',20,13,'The Richmond','Downtown','PWL VED FED DED TMA TAR B6 BPP B25 B33 37.7745,-122.5055 LPF'],
+  35:['bus','#4b5d23',30,13,'Glen Park','The Castro','CAS 37.7550,-122.4400 CA24 DIH 37.7375,-122.4300 GLN'],
+  36:['bus','#a34a18',30,14,'Forest Hill','The Mission','CCM M30 GLN FOE 37.7372,-122.4530 PTP FHS MID'],
+  37:['bus','#0f7373',20,13,'The Haight','Twin Peaks','BUR CLP MTC CAS CHM 37.7677,-122.4380 37.7632,-122.4440 COL HMA'],
+  '38R':['bus','#1f6f8b',5,18,'48th Avenue','Downtown','MTG PWL VNG FMG DGE GMA G6 GPP G25 G33 LND'],
+  39:['bus','#96447c',20,12,'Coit Tower',"Fisherman's Wharf",'P39 WSQ COI'],
+  52:['bus','#b0305f',20,14,'Forest Hill Station','The Excelsior','BPR MOC MSI GLN DIH PTP FHS'],
+  54:['bus','#2f6b4f',20,14,'Hunters Point','Daly City Station','DCB BRD BAL MGE BPR 37.7245,-122.4200 FEU SBA ING PAL HUD NRD'],
+  55:['bus','#8a3d2b',20,12,'16th St & Mission','Dogpatch','DPT 37.7600,-122.3950 C18 R16 P16 F16 M16'],
+  56:['bus','#7b4bb3',20,14,'Visitacion Valley','Executive Park','EXE ARL 37.7170,-122.4060 VVM'],
+  57:['bus','#6b5a1e',20,15,'West Portal Station','Daly City Station','DCB 37.7125,-122.4715 PKM 37.7240,-122.4850 STN SFC WPT'],
+  58:['bus','#a8324a',30,17,'Stonestown','Daly City','TOP DCB 37.7140,-122.4770 LKJ 37.7170,-122.5005 LKS STN'],
+  66:['bus','#3b5bb5',20,14,'Inner Sunset','Parkside','VIC T30 37.7484,-122.4880 Q19 37.7540,-122.4735 J9'],
+  67:['bus','#4b5d23',20,12,'The Mission','Bernal Heights','CRE CFO 37.7435,-122.4105 CCF FO24 M24'],
+  1:['bus','#a34a18',9,13,'The Richmond','Downtown','EMB CHI 37.7925,-122.4145 VNC CFI CDV CPR ARC C6 CPP C25 G33'],
+  5:['bus','#0f7373',10,13,'Ocean Beach','Civic Center','CIV VNM FMM DMC FUM FST F8 FPP F25 LPF'],
+  7:['bus','#1f6f8b',12,13,'Ocean Beach','Downtown','EMB MTG PWL CIV VNS HFI HDV HMA HST L9 L19 37.7650,-122.4808 37.7541,-122.4802 NSU N46 NOR'],
+  8:['bus','#96447c',8,18,'City College via Visitacion Valley',"Fisherman's Wharf via Downtown",'P39 WSQ CHI PWL MOS 37.7690,-122.4060 37.7480,-122.4035 SBS SBA SBM ARL 37.7105,-122.4130 MGE BAL CCC'],
+  9:['bus','#b0305f',12,14,'Visitacion Valley','11th & Market','VNS P16 P24 BYC SBS SBA SBM ARL SUN'],
+  14:['bus','#2f6b4f',10,12,'Daly City','Downtown','FER EMB MTG PWL CIV VNS M16 M24 CCM M30 MMU MSI MOC MGE TOP'],
+  18:['bus','#8a3d2b',20,18,'Stonestown','Outer Richmond','LEG G33 B33 37.7745,-122.5055 LPF J46 N46 Q46 T46 ZOO LKS STN'],
+  22:['bus','#7b4bb3',6,11,'Mission Bay','The Marina','CHF UNF CFI FMG FED FMM HAF HFI CHD CHM C16 M16 F16 P16 R16 CHA'],
+  24:['bus','#6b5a1e',10,12,'Bayview','Pacific Heights','JFI CDV DGE DED DMC HAD HDV CAS CA24 C30 M30 COR CFO BYC PAL'],
+  28:['bus','#a8324a',12,19,'Daly City Station',"Fisherman's Wharf",'WHF HYB NPV CHF DVC GGB CPP GPP BPP FPP L19 J19 N19 Q19 T19 SLO STN SFS DCB'],
+  29:['bus','#3b5bb5',9,18,'Bayview','The Presidio','BKB C25 G25 B25 F25 L19 37.7650,-122.4950 JSU NSU QSU TSU LKS STN SFS CCC BAL MOC 37.7188,-122.4200 SBM GIL'],
+  30:['bus','#4b5d23',6,11,'Caltrain via Downtown','The Presidio','CRF DVC CHF NPV HYB WSQ CHI PWL MOS CAL'],
+  33:['bus','#a34a18',20,13,'Potrero & 25th','The Richmond','ARC ARG TAR FST HST HMA MTC CAS DOL M16 F16 P16 P24'],
+  38:['bus','#0f7373',8,14,'48th Avenue','Downtown','MTG PWL LVG GLK VNG FMG DGE GMA ARG G6 GPP G25 G33 LND'],
+  43:['bus','#1f6f8b',12,14,'Munich & Geneva','Fort Mason','FMC CHF DVC PTC CPR GMA TMA FUM HMA COL UCS J9 FHS 37.7405,-122.4590 MPL FOE CCC BAL MGE MUN'],
+  44:['bus','#96447c',9,14,'Hunters Point','The Richmond','C6 G6 B6 F8 ACS L9 J9 FHS PTP GLN MSI SBS PAL HUD T3E'],
+  45:['bus','#b0305f',10,11,'Caltrain via Downtown','The Presidio','LYU UNF VNU WSQ CHI PWL MOS CAL'],
+  48:['bus','#2f6b4f',15,14,'Potrero Hill','Ocean Beach','GHR Q46 QSU Q19 WPT PTP CLP CA24 C24 M24 FO24 B24 P24 PTH DPT'],
+  49:['bus','#8a3d2b',6,13,'City College','Fort Mason','NPV VNU VNP VNC VNG VED VNM VNS M16 M24 CCM M30 MMU MSI MOC BAL CCC']
+};
+const LINE_NAMES = {PM:'Powell-Mason',2:'Sutter','5R':'Fulton Rapid',6:'Hayes/Parnassus','9R':'San Bruno Rapid',12:'Folsom/Pacific','14R':'Mission Rapid',15:'Hunters Point Express',19:'Polk',23:'Monterey',25:'Treasure Island',27:'Bryant','28R':'19th Avenue Rapid',31:'Balboa',35:'Eureka',36:'Teresita',37:'Corbett','38R':'Geary Rapid',39:'Coit',52:'Excelsior',54:'Felton',55:'Dogpatch',56:'Rutland',57:'Parkmerced',58:'Lake Merced',66:'Quintara',67:'Bernal Heights',
+  J:'J Church',K:'K Ingleside',L:'L Taraval',M:'M Ocean View',N:'N Judah',T:'T Third',F:'F Market',PH:'Powell-Hyde',C:'California St',
+  1:'California',5:'Fulton',7:'Haight/Noriega',8:'Bayshore',9:'San Bruno',14:'Mission',18:'46th Avenue',22:'Fillmore',24:'Divisadero',28:'19th Avenue',29:'Sunset',
+  30:'Stockton',33:'Ashbury/18th',38:'Geary',43:'Masonic',44:"O'Shaughnessy",45:'Union/Stockton',48:'Quintara/24th',49:'Van Ness/Mission'};
+const TUNNEL = new Set('EMB MTG PWL CIV VNS CHM CAS FHS WPT'.split(' '));   // the fast bit of the Metro
+
+/* Where a puzzle can finish: a stop to start other puzzles from, how it reads after "Get to", a line about it, an emoji for the shared result, and where it really is.
+   Restaurants had current 2026 listings when added. To change the list, edit it here. */
+const GOALS = `JLP|Ocean Beach|Sand, surf and fog|🌊|37.7603|-122.5100
+DOL|Dolores Park|Palm trees and a skyline view|🌴|37.7598|-122.4270
+BKB|Baker Beach|Sand under the Golden Gate Bridge|🏖️|37.7920|-122.4836
+LND|Lands End|Cliff trail and old bathhouse ruins|🌲|37.7805|-122.5117
+CRF|Crissy Field|Kites, dogs and a tidal marsh|🪁|37.8045|-122.4650
+HYB|Aquatic Park|Swimming cove and historic ships|⛵|37.8068|-122.4230
+BUR|Twin Peaks|The big view|⛰️|37.7544|-122.4477
+WSQ|Washington Square|North Beach's front lawn|🌳|37.8008|-122.4100
+HAD|Alamo Square|The Painted Ladies|🏘️|37.7764|-122.4346
+HMA|Buena Vista Park|The city's oldest park|🌳|37.7684|-122.4413
+CCF|Precita Park|Neighborhood park with a playground|🛝|37.7471|-122.4117
+CFO|Bernal Heights Park|Windy hilltop, lots of dogs|🐕|37.7430|-122.4142
+GLN|Glen Canyon Park|Creek and climbing rocks|🪨|37.7360|-122.4405
+SLO|Stern Grove|Free summer concerts in the trees|🎶|37.7358|-122.4770
+BPR|McLaren Park|Trails, a lake and an amphitheater|🌲|37.7185|-122.4200
+F8|the Conservatory of Flowers|Victorian greenhouse of tropical plants|🌺|37.7726|-122.4603
+ACS|the Japanese Tea Garden|Pagoda, drum bridge and koi|🍵|37.7702|-122.4702
+L9|the Botanical Garden|Plants from around the world|🌿|37.7678|-122.4676
+CPP|Mountain Lake Park|A natural lake with a playground|🦆|37.7877|-122.4690
+LKJ|Lake Merced|Lakeside loop|🚣|37.7285|-122.4945
+PTC|Presidio Tunnel Tops|Bay views and the Outpost playground|🛝|37.8023|-122.4575
+MOS|Yerba Buena Gardens|Waterfall, lawn and carousel|🎠|37.7850|-122.4025
+EMB|Salesforce Park|A park on top of a bus station|🚌|37.7897|-122.3966
+GHR|Sunset Dunes|The oceanfront park on the old Great Highway|🚲|37.7540|-122.5090
+JFI|Alta Plaza Park|Grand steps and bay views|🌇|37.7912|-122.4376
+VNC|Lafayette Park|Hilltop park in Pacific Heights|🌳|37.7916|-122.4276
+LYU|the Palace of Fine Arts|Rotunda and lagoon|🦢|37.8029|-122.4484
+COR|Holly Park|Round park on a Bernal hill|🌳|37.7372|-122.4200
+EVK|Heron's Head Park|Wetlands and shorebirds|🪶|37.7395|-122.3755
+LOM|the crooked block of Lombard Street|Eight tight turns|🌷|37.8021|-122.4187
+N19|the 16th Avenue Tiled Steps|163 mosaic steps|🪜|37.7562|-122.4731
+ZOO|the San Francisco Zoo|Animals by the ocean|🦒|37.7355|-122.5040
+P39|Pier 39|Sea lions|🦭|37.8087|-122.4098
+WHF|Fisherman's Wharf|Boats and crab stands|🦀|37.8080|-122.4177
+GGB|the Golden Gate Bridge|You know the one|🌉|37.8070|-122.4750
+FER|the Ferry Building|Food hall and farmers market|🧺|37.7955|-122.3937
+TI|Treasure Island|Skyline from the middle of the bay|🏝️|37.8255|-122.3712
+COI|Coit Tower|1930s murals and a view|🗼|37.8024|-122.4058
+ACS|the Academy of Sciences|Aquarium, planetarium and rainforest|🐧|37.7699|-122.4661
+ACS|the de Young Museum|Art museum in Golden Gate Park|🖼️|37.7715|-122.4687
+LEG|the Legion of Honor|Art museum above Lands End|🏛️|37.7845|-122.5008
+CIV|the Asian Art Museum|6,000 years of art from across Asia|🏺|37.7802|-122.4162
+MOS|SFMOMA|Modern art|🎨|37.7857|-122.4011
+EXP|the Exploratorium|Hands-on science museum|🔬|37.8009|-122.3986
+PCA|the Cable Car Museum|Watch the cables run|🚃|37.7947|-122.4115
+PCA|Grace Cathedral|Labyrinths and stained glass|⛪|37.7919|-122.4130
+WHF|the Musée Mécanique|Antique arcade machines|🕹️|37.8093|-122.4160
+FMC|Fort Mason Center|Arts center on the old piers|🎭|37.8065|-122.4315
+C16|Mission Dolores|The city's oldest building|🔔|37.7643|-122.4269
+FO24|the Balmy Alley murals|Mission murals since the 1970s|🎨|37.7518|-122.4123
+M16|the Clarion Alley murals|A block of street art|🎨|37.7630|-122.4210
+CAS|the Castro Theatre|1922 movie palace|🎬|37.7620|-122.4348
+VNM|the Opera House|Opera and ballet|🩰|37.7786|-122.4209
+VNS|SFJAZZ|Jazz concert hall|🎷|37.7764|-122.4216
+CIV|the Main Library|Books by the million|📚|37.7790|-122.4157
+FMM|the African American Art and Culture Complex|Theater, galleries and classes|🎭|37.7773|-122.4291
+PAL|the Bayview Opera House|1888 theater, now Ruth Williams|🎭|37.7354|-122.3907
+FMG|Japantown|Peace Pagoda, mochi and stationery|🌸|37.7851|-122.4298
+CHI|Chinatown|The oldest in North America|🏮|37.7941|-122.4078
+CHI|City Lights Books|Beat-era bookstore|📖|37.7976|-122.4066
+HMA|Haight-Ashbury|Summer of Love corner|✌️|37.7700|-122.4469
+VNP|the Haas-Lilienthal House|1886 Victorian mansion|🏠|37.7932|-122.4250
+DPT|Minnesota Street Project|Warehouse full of art galleries|🖼️|37.7541|-122.3905
+GAL|the Hunters Point Shipyard|Artist studios by the water|🎨|37.7275|-122.3690
+CHA|Chase Center|Warriors and Valkyries basketball|🏀|37.7680|-122.3877
+KNG|the ballpark|Where the Giants play|⚾|37.7786|-122.3893
+VNM|City Hall|That big gold-trimmed dome|🏛️|37.7793|-122.4193
+CAL|Caltrain|Trains down the Peninsula|🚆|37.7766|-122.3947
+STN|Stonestown|Mall, movies and snacks|🛍️|37.7285|-122.4770
+SFS|SF State|Go Gators|🎓|37.7220|-122.4780
+CCC|City College|Home of a Diego Rivera mural|📚|37.7257|-122.4511
+CA24|Noe Valley|Strollers and sourdough on 24th St|🏘️|37.7514|-122.4320
+WPT|West Portal|Little main street by the tunnel|🚇|37.7404|-122.4660
+DIH|Diamond Heights|Midcentury hilltop|🏘️|37.7440|-122.4388
+SUN|Visitacion Valley|The southeast corner of the city|🏘️|37.7117|-122.4040
+PKM|Parkmerced|Towers and garden courtyards|🏢|37.7183|-122.4790
+M16|Shizen|Vegan sushi|🍣|37.7683|-122.4216
+UNF|Wildseed|Vegan restaurant|🥗|37.7974|-122.4330
+FMC|Greens|Vegetarian with a bridge view, since 1979|🥬|37.8066|-122.4322
+CIV|Golden Era|Vegan, mostly Vietnamese|🍲|37.7815|-122.4170
+VNM|Rad Radish|Vegan burgers and bowls|🥕|37.7771|-122.4217
+VNM|Om Sabor|Vegan, grown out of a food truck|🌱|37.7776|-122.4220
+M16|Cha-Ya|Vegan Japanese|🍜|37.7606|-122.4216
+M24|Beloved Cafe|Mostly vegan bowls and smoothies|🥣|37.7524|-122.4198
+WSQ|Peña Pachamama|Vegan Bolivian, with live music|🪕|37.7993|-122.4103
+CHI|Lucky Creation|Vegan Cantonese|🥡|37.7950|-122.4075
+CHI|Enjoy Vegetarian|Vegetarian Chinese|🥢|37.7958|-122.4053
+DPT|Besharam|Vegetarian Gujarati|🍛|37.7541|-122.3905
+J9|New Eritrea|Eritrean and Ethiopian, good veggie combos|🫓|37.7640|-122.4667
+CHA|House of Tadu|Ethiopian|🫓|37.7727|-122.3915
+G6|Burma Superstar|Burmese tea leaf salad|🥗|37.7828|-122.4626
+C6|Mandalay|Burmese|🍛|37.7848|-122.4637
+B6|Cinderella Bakery|Russian bakery since 1953|🥟|37.7775|-122.4634
+G6|Good Luck Dim Sum|Takeout dim sum|🥟|37.7825|-122.4675
+CHI|Good Mong Kok|Takeout dim sum worth the line|🥟|37.7954|-122.4083
+J9|San Tung|Chinese, famous for dry-fried wings|🍗|37.7637|-122.4690
+J46|Thanh Long|Vietnamese garlic noodles and crab|🦀|37.7603|-122.5062
+M24|La Taqueria|Mexican, burritos without rice|🌯|37.7509|-122.4181
+C30|La Ciccia|Sardinian|🍝|37.7420|-122.4266
+VED|Brenda's|New Orleans soul food|🍤|37.7829|-122.4190
+PAL|Old Skool Cafe|Soul food and live jazz, run by young people|🎷|37.7353|-122.3896
+WHF|Abacá|Filipino|🍚|37.8057|-122.4173`.split('\n').map(l => l.split('|'));
+const PLACES = [...new Set(GOALS.map(q => q[0]))], goalWalk = {};      // and where it can start
+
+const net = {}, atStop = {};
+for (const [id, [kind, color, every, kmh, down, up, list]] of Object.entries(LINES)) {
+  const pts = list.split(' ').map(s => STOPS[s] ? {id: s, p: [STOPS[s][1], STOPS[s][2]]} : {p: s.split(',').map(Number)});
+  const stops = [], off = [], shape = [];      // shape[i] = points from stop i to stop i+1
+  let km = 0, cur = [];
+  for (const q of pts) {
+    if (cur.length) { const a = cur[cur.length - 1]; km += Math.hypot((q.p[0] - a[0]) * 111, (q.p[1] - a[1]) * 87.8); }
+    cur.push(q.p);
+    if (q.id) {
+      if (stops.length) {
+        const fast = kind === 'train' && id !== 'F' && id !== 'T' && TUNNEL.has(q.id) && TUNNEL.has(stops[stops.length - 1]) ||
+                     kind === 'train' && id !== 'F' && TUNNEL.has(q.id) && stops[stops.length - 1] === 'VNS';
+        off.push(off[off.length - 1] + Math.max(1, Math.round(km * 1.15 / (fast ? 32 : kmh) * 60)));
+        shape.push(cur);
+      } else off.push(0);
+      stops.push(q.id); km = 0; cur = [q.p];
+    }
+  }
+  net[id] = {id, kind, color, every, signs: [down, up], stops, off, shape, end: off[off.length - 1]};
+  stops.forEach((s, i) => (atStop[s] ||= []).push([id, i]));
+}
+const lineAt = (id, dir, i) => dir ? net[id].end - net[id].off[i] : net[id].off[i];   // minutes from its first stop
+const ride = (id, i, j) => Math.abs(net[id].off[j] - net[id].off[i]);
+
+/* on foot: the boy walks, the dog runs twice as fast. Only stops up to 16 minutes' walk away count as nearby. */
+const nearby = {};
+for (const a in STOPS) nearby[a] = Object.keys(STOPS).filter(b => b !== a).map(b => [b, Math.max(1, Math.round(Math.hypot((STOPS[a][1] - STOPS[b][1]) * 111, (STOPS[a][2] - STOPS[b][2]) * 87.8) * 1.25 / 4.8 * 60))]).filter(q => q[1] <= 16).sort((x, y) => x[1] - y[1]);
+/* Each finish is a spot of its own, '@' and its number, reached on foot. A stop within a minute of it counts as being there (0). */
+const footMin = (a, b) => Math.round(Math.hypot((STOPS[a][1] - STOPS[b][1]) * 111, (STOPS[a][2] - STOPS[b][2]) * 87.8) * 1.25 / 4.8 * 60);
+GOALS.forEach(([, label, , , lat, lon], n) => {
+  const id = '@' + n, near = goalWalk[id] = {}, stops = Object.keys(STOPS).filter(s => s[0] !== '@'); STOPS[id] = [label, +lat, +lon];
+  for (const s of stops) { const m = footMin(s, id); if (m <= 16) near[s] = m <= 1 ? 0 : m; }
+});
+const walkMin = (a, b) => b[0] === '@' ? goalWalk[b][a] : nearby[a].find(q => q[0] === b)?.[1];
+const isThere = (p, s) => s === p.to || goalWalk[p.to][s] === 0;
+
+function rng(seed) { let s = seed >>> 0; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function timetable(seed) { const r = rng(seed), tt = {}; for (const id of Object.keys(net)) tt[id] = [Math.floor(r() * net[id].every), Math.floor(r() * net[id].every)]; return tt; }
+/* first departure at or after time t */
+function next(tt, id, dir, i, t) { const H = net[id].every, ph = tt[id][dir] + lineAt(id, dir, i); return t + (((ph - t) % H) + H) % H; }
+
+/* What the dog does: at stop a, gets on whatever reaches stop b first, or runs there if that is quicker. He needs a minute to sniff around, so never the bus you just left on. */
+function dogRide(tt, a, b, t) {
+  const w = walkMin(a, b); let best = w ? {walk: true, a, b, dep: t, arr: t + Math.ceil(w / 2)} : null;
+  for (const [id, i] of atStop[a]) {
+    const j = net[id].stops.indexOf(b); if (j < 0 || j === i) continue;
+    const dir = j > i ? 0 : 1, dep = next(tt, id, dir, i, t + 1), arr = dep + ride(id, i, j);
+    if (!best || arr < best.arr || arr === best.arr && dep > best.dep) best = {id, dir, i, j, dep, arr};
+  }
+  return best;
+}
+const board = (tt, s, t) => { const out = [];
+  for (const [id, i] of atStop[s]) for (const dir of [0, 1]) if (dir ? i > 0 : i < net[id].stops.length - 1) out.push({id, dir, i, dep: next(tt, id, dir, i, t)});
+  return out.sort((a, b) => a.dep - b.dep || (a.id > b.id ? 1 : -1)); };
+
+/* ---------- one game ---------- */
+function newGame(p) { return {p, tt: timetable(p.seed), t: 0, at: p.from, log: [], on: null, dog: [{stay: p.from, from: p.head, to: Infinity}], rides: 0, over: null}; }
+/* the dog's day is a list of {stay, from, to} and {id, i, j, dep, arr} entries in time order */
+function dogMeets(g, stop, t0, t1 = Infinity) {      // first minute in [t0,t1] when the dog is at this stop
+  let best = Infinity;
+  for (const d of g.dog) {
+    if (d.stay) { if (d.stay === stop && d.to >= t0) best = Math.min(best, Math.max(t0, d.from)); }
+    else if (!d.walk) { const k = net[d.id].stops.indexOf(stop); if (k >= 0 && (k - d.i) * (k - d.j) < 0) { const at = d.dep + ride(d.id, d.i, k); if (at >= t0) best = Math.min(best, at); } }
+  }
+  return best <= t1 ? best : Infinity;
+}
+const dogHere = g => dogMeets(g, g.at, g.t);
+/* step 1: wait for a bus. Returns minutes waited, or ends the game if the dog gets here first. */
+function takeBus(g, id, dir) {
+  const i = net[id].stops.indexOf(g.at), dep = next(g.tt, id, dir, i, g.t), dog = dogHere(g), t0 = g.t;
+  if (dog < dep) { g.log.push([id, dir, null, t0]); g.t = dog; g.over = {win: false, how: 'stop'}; return dog - t0; }
+  g.t = dep; g.on = {id, dir, i, dep}; g.log.push([id, dir, null, t0]); return dep - t0;
+}
+function followTrail(g, from, to) {
+  const last = g.dog[g.dog.length - 1], r = dogRide(g.tt, from, to, last.from);
+  last.to = r.dep; g.dog.push(r, {stay: to, from: r.arr, to: Infinity}); return r.arr;
+}
+/* or go on foot. The dog can catch you on the way. */
+function walkTo(g, to) {
+  const from = g.at, t0 = g.t, w = walkMin(from, to), D = g.dog[g.dog.length - 1].from; g.on = null; g.log.push(['W', 0, to, t0]);
+  const back = g.dog.find(d => d.walk && d.a === to && d.b === from && d.arr > t0);       // he is running towards you on the same street
+  if (back) { g.t = Math.min(t0 + w, Math.max(t0 + 1, Math.round((back.arr + t0) / 2))); g.over = {win: false, how: 'foot', to}; return; }
+  followTrail(g, from, to); const r = g.dog[g.dog.length - 2]; g.t = t0 + w;
+  if (isThere(g.p, to) && r.arr >= g.t) { g.at = to; g.over = {win: true, lead: r.arr - g.t}; return; }
+  if (r.arr <= g.t && r.walk) { g.t = Math.min(g.t, Math.max(t0, 2 * D - t0)); g.over = {win: false, how: 'foot', to}; return; }
+  g.at = to; if (dogHere(g) <= g.t) g.over = {win: false, how: r.arr <= g.t ? 'beaten' : 'stop'};
+}
+/* step 2: ride to stop number j */
+function getOff(g, j) {
+  const {id, dir, i, dep} = g.on, L = net[id], step = dir ? -1 : 1, from = L.stops[i], to = L.stops[j];
+  g.log[g.log.length - 1][2] = j; g.rides++;
+  for (let k = i + step; k !== j; k += step) {        // does he hop on at a stop along the way?
+    const at = dep + ride(id, i, k);
+    for (const d of g.dog) if (d.stay === L.stops[k] && d.from <= at && d.to >= at) { g.t = at; g.at = L.stops[k]; g.on = null; g.over = {win: false, how: 'aboard', k}; return; }
+  }
+  g.t = dep + ride(id, i, j); g.at = to; g.on = null;
+  const r = {arr: followTrail(g, from, to)};
+  const d = dogHere(g);
+  if (isThere(g.p, to) && r.arr >= g.t) g.over = {win: true, lead: r.arr - g.t};
+  else if (d <= g.t) g.over = {win: false, how: r.arr <= g.t ? 'beaten' : 'stop'};
+}
+
+/* ---------- solving and making puzzles ---------- */
+function play(p, path) { const g = newGame(p); for (const [id, dir, j] of path) { if (id === 'W') walkTo(g, j); else { takeBus(g, id, dir); if (g.over) break; getOff(g, j); } if (g.over) break; } return g; }
+/* finds a good trip that gets past the dog. For each stop it keeps only arrivals that are earlier, or further ahead of him, than the others. */
+function solve(p, maxRides = 4) {
+  const tt = timetable(p.seed), kept = {}, memo = {}; let front = [{s: p.from, t: 0, d: p.head, n: 0, last: null, path: []}], win = null;
+  const chase = (a, b, d) => memo[a + b + '/' + d] ??= dogRide(tt, a, b, d).arr;
+  const reach = (u, s, t, step, last, out) => {
+    if (t > (win ? win.t - 1 : 90)) return; const d = chase(u.s, s, u.d); if (isThere(p, s) ? d < t : d <= t) return;
+    const path = [...u.path, step]; if (isThere(p, s)) { win = {t, path, rides: last === 'W' ? u.n : u.n + 1}; return; }
+    const k = kept[s] ||= []; if (k.some(q => q.t <= t && q.d >= d)) return; kept[s] = k.filter(q => !(q.t >= t && q.d <= d)); kept[s].push({t, d});
+    out.push({s, t, d, n: last === 'W' ? u.n : u.n + 1, last, path});
+  };
+  for (let k = 0; k <= maxRides && front.length; k++) {
+    const nx = [];
+    for (const u of front) {
+      const w = goalWalk[p.to][u.s]; if (w) reach(u, p.to, u.t + w, ['W', 0, p.to], 'W', nx);
+      if (u.last !== 'W') for (const [s, w] of nearby[u.s]) reach(u, s, u.t + w, ['W', 0, s], 'W', nx);
+      if (u.n < maxRides) for (const b of board(tt, u.s, u.t)) {
+        if (b.dep > u.d) continue; const L = net[b.id], step = b.dir ? -1 : 1;
+        for (let j = b.i + step; j >= 0 && j < L.stops.length; j += step) reach(u, L.stops[j], b.dep + ride(b.id, b.i, j), [b.id, b.dir, j], b.id, nx);
+      }
+    }
+    front = nx;
+  }
+  if (!win) return null;
+  const g = play(p, win.path); return g.over && g.over.win ? win : null;
+}
+function hops(from) {        // fewest rides from here to everywhere
+  const d = {[from]: 0}; let f = [from];
+  for (let n = 1; f.length; n++) { const nx = []; for (const s of f) for (const [id] of atStop[s]) for (const q of net[id].stops) if (!(q in d)) { d[q] = n; nx.push(q); } f = nx; }
+  return d;
+}
+/* level = how many rides the best answer takes */
+function makePuzzle(seed, level, head, goal) {
+  const r = rng(seed * 7919 + level), pick = a => a[Math.floor(r() * a.length)];
+  for (let k = 0; k < 600; k++) {
+    const from = pick(PLACES), g = goal ?? Math.floor(r() * GOALS.length), to = '@' + g; if (from in goalWalk[to]) continue;
+    const p = {from, to, goal: g, seed: Math.floor(r() * 1e9), head}, s = solve(p, level + 1);
+    if (s && s.rides === level && s.t >= 15 && s.t <= 65) return {...p, best: s};
+  }
+}
+/* The puzzle for a calendar date. Same date, same puzzle, on every phone. Every place gets its turn as the finish before any repeats. */
+function daily(y, m, d) {
+  const n = Math.floor(Date.UTC(y, m - 1, d) / 864e5), size = GOALS.length, r = rng(Math.floor(n / size) + 77), order = GOALS.map((_, i) => i);
+  for (let i = size - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const w = new Date(Date.UTC(y, m - 1, d)).getUTCDay(), level = w === 0 || w > 4 ? 3 : 2, goal = order[n % size];
+  return makePuzzle(n, level, 5, goal) || makePuzzle(n, 5 - level, 5, goal);
+}
+if (typeof module !== 'undefined') module.exports = {goalWalk, GOALS, daily, walkTo, walkMin, nearby, play, STOPS, LINES, net, atStop, solve, makePuzzle, newGame, takeBus, getOff, board, dogHere, hops, PLACES, dogRide, timetable, ride};
+</script>
+<script>
+/* Come to the Valley: every drawing. Characters stand with their feet at the bottom of their box. */
+const INK = '#1b1b1f';
+/* a limb: one line drawn thick in ink, then again thinner in colour */
+const limb = (d, c, w, o = 2.6) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${w + o * 2}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const TAIL = 'M50 26C48 17 51 11 57 7';
+const BOY = arm => `
+<g class="legs">${limb('M43 116V137', '#3e6fb3', 11)}${limb('M58 116V137', '#3e6fb3', 11)}
+<path d="M35 137h14v9H31q-1-7 4-9zM52 137h14q5 2 4 9H52z" fill="#fff" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/><path d="M32 143h17M52 143h17" stroke="#e2392c" stroke-width="2.6"/></g>
+<path d="M36 112h29v9H36z" fill="#3e6fb3"/>
+<path d="M31 84Q50 76 70 84L67 82Q74 90 70 114H31Q27 90 34 82z" fill="#22a08f" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M50.500 81V113H32Q29 95 34 84z" fill="#ffb62e"/><path d="M30.500 109h40v7.500h-40z" fill="#e2392c" stroke="${INK}" stroke-width="2.600" stroke-linejoin="round"/>
+<path d="M39 97h23l4 11H35z" fill="#7d58c9" stroke="${INK}" stroke-width="2.200" stroke-linejoin="round"/>
+${limb('M33 89L24 107', '#ec5f9d', 10)}<circle cx="22.500" cy="112" r="4.600" fill="#f6cba6" stroke="${INK}" stroke-width="2.200"/>
+${arm === 'up' ? limb('M68 89L84 74', '#3f8ee0', 10) + `<circle cx="88" cy="70" r="4.800" fill="#f6cba6" stroke="${INK}" stroke-width="2.200"/>` : limb('M68 89L77 107', '#3f8ee0', 10) + `<circle cx="78.500" cy="112" r="4.600" fill="#f6cba6" stroke="${INK}" stroke-width="2.200"/>`}
+<path d="M29 80Q50 96 72 80Q70 70 50 70T29 80z" fill="#e2392c" stroke="${INK}" stroke-width="2.600"/><path d="M45 88v9M56 88v9" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+<circle cx="22" cy="60" r="5" fill="#f6cba6" stroke="${INK}" stroke-width="2.600"/><circle cx="79" cy="60" r="5" fill="#f6cba6" stroke="${INK}" stroke-width="2.600"/>
+<path d="M22 54Q22 84 50.500 84T79 54L76 40H25z" fill="#f6cba6" stroke="${INK}" stroke-width="2.600"/>
+<ellipse cx="32" cy="69" rx="6.500" ry="5" fill="#ff8c9d"/><ellipse cx="69" cy="69" rx="6.500" ry="5" fill="#ff8c9d"/>
+<circle cx="40" cy="61" r="2.900" fill="${INK}"/><circle cx="61" cy="61" r="2.900" fill="${INK}"/><path d="M44 71Q50.500 77 57 71" fill="none" stroke="${INK}" stroke-width="2.600" stroke-linecap="round"/>
+<path d="${TAIL}" fill="none" stroke="${INK}" stroke-width="17.200" stroke-linecap="butt"/><path d="${TAIL}" fill="none" stroke="#fff" stroke-width="12"/><path d="${TAIL}" fill="none" stroke="#e2392c" stroke-width="12" stroke-dasharray="4.600 4.600"/><path d="M51.500 1.500L62.500 12" stroke="${INK}" stroke-width="2.600" stroke-linecap="round"/>
+<path d="M23 47Q22 20 50.500 20T78 47z" fill="#2f66d6" stroke="${INK}" stroke-width="2.600"/><rect x="18.500" y="42" width="64" height="12" rx="6" fill="#2450b4" stroke="${INK}" stroke-width="2.600"/>
+<path d="M29 45v6M37 45v6M45 45v6M54 45v6M62 45v6M71 45v6" stroke="#5c8bea" stroke-width="2" stroke-linecap="round"/>`;
+const TOCK = `
+<g class="wag"><path d="M20 44Q6 34 8 15" fill="none" stroke="${INK}" stroke-width="12" stroke-linecap="round"/><path d="M20 44Q6 34 8 15" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/></g>
+<g class="l2">${limb('M38 56L36 82H40', '#e4e0d8', 7)}</g><g class="l1">${limb('M116 56L118 82H122', '#e4e0d8', 7)}</g>
+<path d="M112 34L124 16H148L134 52Q128 64 112 64H32Q14 64 15 46Q16 32 32 32z" fill="#fff" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M17 41Q20 33.500 32 33.500H40Q42 48 30 50Q20 50 17 41zM54 33.500H92Q92 50 76 51Q56 51 54 33.500z" fill="#a8652f"/><path d="M60 33.500h18q-1 9-9 9t-9-9z" fill="#4a2c17"/>
+<g class="l1">${limb('M26 54L22 82H27', '#fff', 8)}</g><g class="l2">${limb('M106 56L105 82H110', '#fff', 8)}</g>
+<path d="M118 40l17 9" stroke="#e2392c" stroke-width="6"/><circle cx="127" cy="50" r="3.400" fill="#ffc83d" stroke="${INK}" stroke-width="1.600"/>
+<path d="M124 24Q124 6 142 6Q152 6 156 14L168 18Q172 21 169 27Q164 34 150 33Q144 38 135 37Q124 35 124 24z" fill="#fff" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+<path d="M127 19Q129 8 141 7.500Q150 8 151 14Q149 23 141 23Q132 26 127 19z" fill="#a8652f"/><circle cx="146" cy="17" r="2.800" fill="${INK}"/><path d="M165 16q7 0 7 5t-6 4z" fill="${INK}"/><path d="M152 28q6 2 11-1" fill="none" stroke="${INK}" stroke-width="2.200" stroke-linecap="round"/>
+<path class="ear" d="M130 6Q115 6 117 27Q119 33 124 28Q132 22 135 11z" fill="#4a2c17" stroke="${INK}" stroke-width="2.600" stroke-linejoin="round"/>`;
+const boySvg = (x, y, h, arm = '') => `<svg x="${x}" y="${y}" width="${h * .68}" height="${h}" viewBox="-1 -2 102 150" overflow="visible">${BOY(arm)}</svg>`;
+const tockSvg = (x, y, w) => `<svg x="${x}" y="${y}" width="${w}" height="${w * .5}" viewBox="0 0 176 88" overflow="visible">${TOCK}</svg>`;
+const treatSvg = (x, y, w) => `<svg x="${x}" y="${y}" width="${w}" height="${w / 2}" viewBox="0 0 40 20" overflow="visible"><path d="M10 6.500a5 5 0 1 0-5 5.500 5 5 0 1 0 6 3h18a5 5 0 1 0 6-3 5 5 0 1 0-5-5.500z" fill="#e8a94c" stroke="${INK}" stroke-width="2"/></svg>`;
+
+/* a vehicle seen from the side, 64 wide, wheels on y = 0. who = the passenger's drawing, sticking out of the roof */
+function vehicleSvg(id, kind, color, who = '') {
+  const o = `stroke="${INK}" stroke-width="1.600" stroke-linejoin="round"`, win = (x, w = 8) => `<rect x="${x}" y="-24" width="${w}" height="8" rx="1" fill="#d9edf5" ${o}/>`, wheel = x => `<circle cx="${x}" cy="-3" r="4" fill="${INK}"/><circle cx="${x}" cy="-3" r="1.400" fill="#bbb"/>`;
+  const label = `<text y="-6.500" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${id}</text>`;
+  if (kind === 'cable') return `<path d="M-23-34h46l3 4h-52z" fill="#f3ead2" ${o}/><path d="M-21-30v12M-8-30v12M8-30v12M21-30v12" ${o}/>${who}<path d="M-26-18h52l-2 14h-48z" fill="${color}" ${o}/>${label}${wheel(-13)}${wheel(13)}`;
+  if (id === 'F') return `${who}<path d="M-31-22Q-29-29-22-29H22Q29-29 31-22V-4H-31z" fill="#f3ead2" ${o}/><path d="M-31-15h62v11h-62z" fill="#2f7d5b" ${o}/>${[-26, -15, 7, 18].map(x => win(x, 8)).join('')}${label}${wheel(-18)}${wheel(18)}`;
+  if (kind === 'train') return `<path d="M-6-29l6-7 6 7" fill="none" ${o}/>${who}<path d="M-34-8Q-34-29-24-29H24Q34-29 34-8V-3H-34z" fill="#e9ecee" ${o}/><path d="M-33.500-15h67q.5 5 .5 12h-68q0-7 .5-12z" fill="${color}" ${o}/>${[-25, -14, 6, 17].map(x => win(x, 8)).join('')}${label}<path d="M-26-1h14M12-1h14" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`;
+  return `${who}<rect x="-31" y="-28" width="62" height="25" rx="3.500" fill="#e9ecee" ${o}/><path d="M-31-15h62v8.500q0 3.500-3.500 3.500h-55q-3.500 0-3.500-3.500z" fill="${color}" ${o}/>${[-27, -17, -7, 3].map(x => win(x, 8)).join('')}<path d="M15-24h7v20h-7z" fill="#d9edf5" ${o}/><path d="M25.500-24h5.500v8h-5.500z" fill="#d9edf5" ${o}/><g transform="translate(-6 0)">${label}</g>${wheel(-18)}${wheel(9)}`;
+}
+
+/* a row of San Francisco houses, 360 wide, bottoms on y = 0 */
+const HOUSES = (() => {
+  const P = ['#e9c46a', '#8fb8d8', '#e58f7b', '#b6cfa0', '#c7a3cf', '#f1d9c0', '#7fb3aa', '#e6a8b7'], H = [78, 66, 84, 72, 80, 64, 88, 70];
+  return P.map((c, n) => { const x = n * 45, h = H[n], t = '#fff', gable = n % 2 === 0;
+    return `<g stroke="${INK}" stroke-width="1.400" stroke-linejoin="round"><path d="M${x} 0V${-h}${gable ? `L${x + 22.5} ${-h - 18}L${x + 45} ${-h}` : `h-1.500v-6h48v6h-1.500`}V0z" fill="${c}"/>
+    <path d="M${x + 5} ${-h + 10}l4-4h13l4 4v${h - 34}h-21z" fill="${c}"/><path d="M${x + 5} ${-h + 10}h21M${x + 5} ${-h + 32}h21" fill="none"/>
+    ${[14, 36].filter(y => h - y > 30).map(y => `<path d="M${x + 8} ${-h + y}h6v13h-6zM${x + 17} ${-h + y}h6v13h-6z" fill="${t}"/>`).join('')}<path d="M${x + 31} ${-h + 14}h8v14h-8zM${x + 31} ${-h + 36}h8v10h-8z" fill="${t}"/>
+    ${gable ? `<circle cx="${x + 22.5}" cy="${-h - 5}" r="4" fill="${t}"/>` : ''}<path d="M${x + 30} 0v-20h10V0z" fill="${['#8c2f2f', '#2b4a6b', '#3d5b3a'][n % 3]}"/><path d="M${x + 27} 0v-4h16V0z" fill="#ddd"/><path d="M${x + 6} 0v-15h17V0z" fill="${t}"/></g>`; }).join('');
+})();
+const street = (front, move) => `<svg class="scene" viewBox="0 0 360 158" aria-hidden="true"><g class="${move ? 'roll' : ''}"><g transform="translate(0 132)">${HOUSES}</g><g transform="translate(360 132)">${HOUSES}</g></g><path d="M0 132h360v26H0z" fill="#8b8d92"/><path d="M0 132h360v5H0z" fill="#c9cacc"/>${front}</svg>`;
+
+/* landmarks on the map, unlabelled: [lat, lon, drawing with its foot at 0,0] */
+const LANDMARKS = [
+  [37.7552, -122.4528, `<path d="M-7 0L-3-26V-44M7 0L3-26V-44M0-26V-46M-5-13H5M-4-20H4M-4-28H4M-4-36H4" fill="none" stroke="#c4473a" stroke-width="1.800"/>`],
+  [37.7952, -122.4028, `<path d="M-6 0L0-36L6 0z" fill="#e8e6df" stroke="${INK}" stroke-width="1.200"/><path d="M-4.500-8h9M-3.600-14h7.200" stroke="${INK}" stroke-width=".8"/>`],
+  [37.7897, -122.3969, `<path d="M-5 0V-34Q0-42 5-34V0z" fill="#bcd3df" stroke="${INK}" stroke-width="1.200"/>`],
+  [37.8024, -122.4058, `<path d="M-3.500 0V-15H3.500V0zM-4.500-15H4.500V-19H-4.500z" fill="#efe9da" stroke="${INK}" stroke-width="1.200"/>`],
+  [37.7705, -122.5085, `<path d="M-4 0L-2.500-13H2.500L4 0z" fill="#8a6a4b" stroke="${INK}" stroke-width="1"/><path d="M-9-22L9-5M9-22L-9-5" stroke="${INK}" stroke-width="1.600"/>`],
+  [37.8020, -122.4485, `<path d="M-8 0V-7H8V0z" fill="#e7b98f" stroke="${INK}" stroke-width="1"/><path d="M-7-7Q0-19 7-7z" fill="#d98d63" stroke="${INK}" stroke-width="1"/>`]
+];
+const TREES = [[37.7698,-122.4600],[37.7682,-122.4720],[37.7705,-122.4790],[37.7680,-122.4880],[37.7700,-122.4955],[37.7668,-122.5000],[37.7990,-122.4620],[37.7960,-122.4700],[37.7930,-122.4580],[37.8000,-122.4740],[37.7905,-122.4720],[37.7860,-122.4995],[37.7205,-122.4185],[37.7180,-122.4150],[37.7430,-122.4142],[37.7520,-122.4490],[37.7385,-122.4548],[37.7580,-122.4585],[37.7682,-122.4414],[37.7300,-122.4860],[37.7200,-122.5010]];
+</script>
+<script>
+{
+const $ = id => document.getElementById(id), name = s => STOPS[s][0], NS = 'http://www.w3.org/2000/svg';
+const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const K = 68, W = 1000, H = 990, X = lon => (lon + 122.52) * 87.8 * K, Y = lat => (37.834 - lat) * 111 * K, XY = s => [X(STOPS[s][2]), Y(STOPS[s][1])];
+const spot = () => GOALS[puz.goal], big = w => w[0].toUpperCase() + w.slice(1);
+/* the address people can open this page at: its own, or when it sits in a frame the page around it. None for a file or localhost. */
+const pageLink = () => {
+  try {
+    const u = new URL(window === window.top ? location.href : document.referrer);
+    return /^https?:$/.test(u.protocol) && !/^(localhost|127\.|\[::1\])/.test(u.hostname) && (window === window.top || u.pathname !== '/') ? u.origin + u.pathname.replace(/index\.html$/, '') : '';
+  } catch { return ''; }
+};
+const count = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+
+/* ---------- the map ---------- */
+const poly = a => a.map(([la, lo]) => X(lo).toFixed(1) + ',' + Y(la).toFixed(1)).join(' ');
+const COAST = [[37.40,-122.47],[37.690,-122.4985],[37.7083,-122.502],[37.725,-122.506],[37.7354,-122.5075],[37.748,-122.5092],[37.7602,-122.511],[37.7715,-122.5122],[37.7785,-122.5145],[37.781,-122.514],[37.785,-122.5095],[37.788,-122.505],[37.7885,-122.4985],[37.7873,-122.493],[37.7886,-122.4885],[37.791,-122.4848],[37.797,-122.4815],[37.803,-122.479],[37.8105,-122.4775],[37.8085,-122.473],[37.8062,-122.465],[37.8065,-122.455],[37.8078,-122.448],[37.807,-122.439],[37.8062,-122.434],[37.8085,-122.4315],[37.8105,-122.4265],[37.8078,-122.4245],[37.8085,-122.42],[37.8092,-122.416],[37.8108,-122.4105],[37.8075,-122.405],[37.803,-122.3995],[37.798,-122.395],[37.795,-122.3918],[37.79,-122.3872],[37.786,-122.3868],[37.78,-122.3878],[37.7775,-122.3895],[37.776,-122.392],[37.7752,-122.391],[37.774,-122.387],[37.769,-122.385],[37.764,-122.384],[37.76,-122.38],[37.754,-122.38],[37.748,-122.378],[37.7474,-122.387],[37.746,-122.386],[37.744,-122.374],[37.739,-122.373],[37.733,-122.369],[37.729,-122.359],[37.721,-122.36],[37.718,-122.372],[37.7215,-122.381],[37.716,-122.383],[37.712,-122.3825],[37.709,-122.387],[37.708,-122.3935],[37.69,-122.389],[37.40,-122.37]];
+const PARKS = [
+  [[37.7741,-122.4536],[37.7712,-122.5112],[37.7642,-122.5102],[37.7659,-122.453],[37.7714,-122.4532],[37.7726,-122.4414],[37.7737,-122.4416],[37.7727,-122.4536]],
+  [[37.8076,-122.4480],[37.7925,-122.4463],[37.7895,-122.459],[37.7878,-122.472],[37.7885,-122.4838],[37.791,-122.4848],[37.797,-122.4815],[37.803,-122.479],[37.8105,-122.4775],[37.8085,-122.473],[37.8062,-122.465],[37.8065,-122.455]],
+  [[37.785,-122.5095],[37.788,-122.505],[37.7885,-122.4985],[37.7873,-122.493],[37.7838,-122.494],[37.7825,-122.504],[37.781,-122.512]],
+  [[37.7232,-122.423],[37.7228,-122.414],[37.7178,-122.411],[37.7142,-122.417],[37.7172,-122.426]],
+  [[37.7612,-122.4283],[37.7610,-122.4259],[37.7582,-122.4256],[37.7584,-122.428]],
+  [[37.7346,-122.4985],[37.7338,-122.482],[37.7265,-122.486],[37.709,-122.4905],[37.709,-122.501],[37.722,-122.505]]
+];
+const svg = $('svg');
+const LAKE = [[37.7285,-122.4945],[37.7262,-122.4915],[37.7175,-122.4875],[37.7135,-122.4935],[37.7165,-122.4985],[37.7190,-122.4940],[37.7225,-122.4965]];
+const ISLAND = [[37.8312,-122.3775],[37.8318,-122.3700],[37.8262,-122.3640],[37.8180,-122.3655],[37.8155,-122.3660],[37.8130,-122.3610],[37.8085,-122.3610],[37.8080,-122.3680],[37.8120,-122.3715],[37.8160,-122.3700],[37.8190,-122.3745]];
+const at = (la, lo) => X(lo).toFixed(1) + ' ' + Y(la).toFixed(1), tower = (la, lo, h) => `<path d="M${X(lo)} ${Y(la)}v${-h}M${X(lo) + 5} ${Y(la)}v${-h}m-5 6h5" stroke="#c4473a" stroke-width="3"/>`;
+const streets = new Set(); for (const L of Object.values(net)) if (L.id !== '25') for (const p of L.shape) for (let n = 1; n < p.length; n++) { const a = at(...p[n - 1]), b = at(...p[n]); streets.add(a < b ? a + 'L' + b : b + 'L' + a); }
+svg.innerHTML = `<g stroke="var(--shore)" stroke-width="16" stroke-linejoin="round"><polygon points="${poly(COAST)}" fill="var(--land)"/><polygon points="${poly(ISLAND)}" fill="var(--land)"/></g>
+<path d="M${at(37.7885, -122.3890)}L${at(37.8095, -122.3660)}L${at(37.8175, -122.3400)}" stroke="#8d949b" stroke-width="5" fill="none"/>
+<path d="M${at(37.8095, -122.4777)}L${at(37.8400, -122.4795)}" stroke="#c4473a" stroke-width="6" fill="none"/>${tower(37.8140, -122.4783, 26)}${tower(37.8245, -122.4789, 26)}
+<polygon points="${poly(COAST)}" fill="var(--land)"/><polygon points="${poly(ISLAND)}" fill="var(--land)"/>${PARKS.map(p => `<polygon points="${poly(p)}" fill="var(--park)" stroke="var(--park)" stroke-width="5" stroke-linejoin="round"/>`).join('')}
+<polygon points="${poly(LAKE)}" fill="var(--water)" stroke="var(--water)" stroke-width="5" stroke-linejoin="round"/>
+<path d="M${[...streets].join('M')}" stroke="var(--street)" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linecap="round" fill="none"/>
+${TREES.map(([a, b]) => `<g transform="translate(${X(b)} ${Y(a)})"><path d="M0 0v-6" stroke="#7a5b3c" stroke-width="2.5"/><circle cy="-11" r="6.500" fill="#6f9f5c"/><circle cx="5" cy="-7" r="4.500" fill="#83b16f"/></g>`).join('')}
+${LANDMARKS.map(([a, b, d]) => `<g transform="translate(${X(b)} ${Y(a)})">${d}</g>`).join('')}
+<g id="g-line" fill="none" stroke-linejoin="round" stroke-linecap="round"></g><g id="g-pins"></g><g id="g-who"></g><g id="g-dots"></g>`;
+const view = {x: 0, y: 0, w: W, h: H}, marks = new Set(); let px = 1, frame = null, moving = false;     // marks keep their size on screen
+function put(m, x, y) {
+  m.x = x; m.y = y;
+  if (m.edge) { x = Math.min(view.x + view.w - 12 * px, Math.max(view.x + 12 * px, x)); y = Math.min(view.y + view.h - 4 * px, Math.max(view.y + 30 * px, y)); }
+  m.el.setAttribute('transform', `translate(${x} ${y}) scale(${px})`);
+}
+function mark(parent, html, x, y) { const g = document.createElementNS(NS, 'g'); g.innerHTML = html; $(parent).append(g); const m = {el: g}; marks.add(m); put(m, x, y); return m; }
+const drop = m => { m.el.remove(); marks.delete(m); };
+function camera(jump) {                        // the whole city, or closer in on the stops you can choose from
+  const box = $('map').getBoundingClientRect(); if (!box.width) { moving = false; return; }
+  const fit = Math.max(W / box.width, H / box.height); let z = fit, cx = W / 2, cy = H / 2;
+  if (frame) { z = Math.min(fit, Math.max((frame[2] - frame[0]) / (box.width - 80), (frame[3] - frame[1]) / (box.height - 80), .55)); cx = (frame[0] + frame[2]) / 2; cy = (frame[1] + frame[3]) / 2; }
+  const w = box.width * z, h = box.height * z, a = jump || still ? 1 : .16;
+  view.w += (w - view.w) * a; view.h += (h - view.h) * a; view.x += (cx - w / 2 - view.x) * a; view.y += (cy - h / 2 - view.y) * a;
+  svg.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.h}`); px = view.w / box.width; for (const m of marks) put(m, m.x, m.y);
+  moving = Math.abs(view.w - w) + Math.abs(view.x - cx + w / 2) + Math.abs(view.y - cy + h / 2) > .5; if (moving) requestAnimationFrame(() => camera());
+}
+const look = () => { if (!moving) { moving = true; camera(); } };
+const sized = new ResizeObserver(() => camera(true)); sized.observe($('map'));
+const title = id => net[id].kind === 'bus' ? id + ' ' + LINE_NAMES[id] : net[id].kind === 'cable' ? LINE_NAMES[id] + ' cable car' : LINE_NAMES[id];
+const boyPic = boySvg(-16, -47, 48), dogPic = tockSvg(-28, -27, 56), heads = {boy: boySvg(-15, -60, 50), dog: tockSvg(-31, -47, 60)};
+const vehicle = (id, who) => vehicleSvg(id, net[id].kind, net[id].color, heads[who]);
+const pts = (id, i, j) => { const a = Math.min(i, j), b = Math.max(i, j), out = []; for (let k = a; k < b; k++) net[id].shape[k].forEach((p, n) => (n || k === a) && out.push([X(p[1]), Y(p[0])])); return i > j ? out.reverse() : out; };
+const road = p => 'M' + p.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L');
+function along(id, i, j, m) {                   // where a vehicle is, m minutes after leaving stop i
+  const st = i < j ? 1 : -1; let k = i, left = m;
+  while (k !== j) { const d = ride(id, k, k + st); if (left <= d) { const p = pts(id, k, k + st), L = p.slice(1).map((q, n) => Math.hypot(q[0] - p[n][0], q[1] - p[n][1])); let s = L.reduce((a, b) => a + b, 0) * left / d; for (let n = 0; n < L.length; n++) { if (s <= L[n] || n === L.length - 1) { const f = L[n] ? s / L[n] : 0; return [p[n][0] + (p[n + 1][0] - p[n][0]) * f, p[n][1] + (p[n + 1][1] - p[n][1]) * f]; } s -= L[n]; } } left -= d; k += st; }
+  return XY(net[id].stops[j]);
+}
+
+const ink = (d, c, w, dash = '') => $('g-line').insertAdjacentHTML('beforeend', `<path d="${d}" stroke="${c}" stroke-width="${w}" stroke-dasharray="${dash}" vector-effect="non-scaling-stroke"/>`);
+const footpath = (a, b) => ink(road([XY(a), XY(b)]), 'var(--ink)', 3, '1 7'), trail = (id, i, j) => ink(road(pts(id, i, j)), net[id].color, 5);
+const seen = (id, dir, i) => ink(road(pts(id, i, dir ? 0 : net[id].stops.length - 1)), net[id].color, 1.5);
+
+/* ---------- state ---------- */
+let mode = 'day', pr = null, puz, g, pick, now, busy = 0, playing = false, skip = false, boy, dog, shown, mem = null;
+const day = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+/* today's one try is saved in this browser after every move, before it plays out, so reloading can't take a move back */
+const KEY = 'valley-v4', load = () => { try { mem = JSON.parse(localStorage.getItem(KEY)) || mem; } catch {} return mem && mem.day === day() ? mem.log : []; };
+const keep = () => {
+  if (mode === 'day') { mem = {day: puz.day, log: g.log}; try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch {} } else pr.log = g.log;
+  window.claude?.hot?.snapshot(() => ({v: 7, mode, pr}));
+};
+function enter(m) {
+  mode = m; if (m === 'day') { const d = new Date(); puz = {...daily(d.getFullYear(), d.getMonth() + 1, d.getDate()), day: day()}; return start(load()); }
+  pr ||= {seed: Math.floor(Math.random() * 1e9), log: []}; puz = makePuzzle(pr.seed, 2 + pr.seed % 2, 5); start(pr.log);
+}
+function start(path = []) {
+  busy++; playing = false; g = newGame(puz); pick = null; shown = ''; for (const m of [...marks]) drop(m); $('g-line').innerHTML = '';
+  mark('g-pins', `<path d="M0-26h7v14H0zM14-26h7v14h-7z" fill="#e2392c"/><path d="M7-26h7v14H7z" fill="#fff"/><path d="M0-26H21L17-19L21-12H0z" fill="none" stroke="${INK}" stroke-width="1.600" stroke-linejoin="round"/><path d="M0 0V-28" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`, ...XY(puz.to)).edge = true;
+  dog = mark('g-who', '', 0, 0); boy = mark('g-who', boyPic, ...XY(puz.from));
+  for (const [id, dir, j] of path) {
+    if (id === 'W') { footpath(g.at, j); walkTo(g, j); }
+    else { takeBus(g, id, dir); if (g.over) break; seen(id, dir, g.on.i); if (j == null) break; trail(id, g.on.i, j); getOff(g, j); }
+    if (g.over) break;
+  }
+  put(boy, ...XY(g.at)); now = g.t; place(); draw();
+}
+const tally = () => `${Math.floor(now + .001)} min, ${count(Math.max(0, g.log.filter(q => q[0] !== 'W' && !(g.over && q[2] == null)).length - 1), 'transfer')}`;
+
+const between = (a, b, f) => { const p = XY(a), q = XY(b); return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f]; };
+function dogAt(t) {
+  const first = g.dog[0];
+  if (t < first.from) { const [x, y] = XY(puz.from), dx = 500 - x, dy = 470 - y, n = Math.hypot(dx, dy) || 1, f = (1 - t / first.from) * 150; return {x: x - (Math.abs(x - 500) < 1 ? 0 : -dx / n * f), y: y + dy / n * f, run: true}; }
+  let at = null; for (const d of g.dog) { if (d.stay) { if (t >= d.from) at = {p: XY(d.stay)}; } else if (t >= d.dep && d.walk) at = {p: between(d.a, d.b, Math.min(1, (t - d.dep) / (d.arr - d.dep || 1))), run: t < d.arr}; else if (t >= d.dep) at = t <= d.arr ? {p: along(d.id, d.i, d.j, t - d.dep), id: d.id} : at; }
+  return {x: at.p[0], y: at.p[1], id: at.id, run: at.run};
+}
+const theLine = id => net[id].kind === 'cable' ? LINE_NAMES[id] + ' cable car' : id;
+function whereTock(t) {
+  if (t < g.dog[0].from) return `Tock is running to ${name(puz.from)}`;
+  let k = 0; g.dog.forEach((d, n) => { if ((d.stay ? d.from : d.dep) <= t) k = n; }); const d = g.dog[k], nx = g.dog[k + 1];
+  if (d.walk) return `Tock is running to ${name(d.b)}`;
+  if (d.stay) return nx && nx.id ? `Tock is at ${name(d.stay)}, waiting for the ${theLine(nx.id)}` : `Tock is at ${name(d.stay)}`;
+  const L = net[d.id], st = d.dir ? -1 : 1; let j = d.i; while (j !== d.j && d.dep + ride(d.id, d.i, j + st) <= t) j += st;
+  return `Tock is on the ${theLine(d.id)}, ${d.dep + ride(d.id, d.i, j) === Math.floor(t) ? 'at' : 'just past'} ${name(L.stops[j])}`;
+}
+const say = () => { const e = $('tock'), w = whereTock(now) + '.' + (!g.on && !g.over && !playing ? ` He gets to you in ${dogHere(g) - g.t} min.` : ''); if (e && e.textContent !== w) e.textContent = w; };
+function place() {
+  const d = dogAt(now), beside = !d.id && Math.hypot(d.x - boy.x, d.y - boy.y) < 20 * px, key = (d.id || '') + beside;
+  if (key !== shown) { shown = key; dog.el.innerHTML = d.id ? vehicle(d.id, 'dog') : beside ? `<g transform="translate(-36 2)">${dogPic}</g>` : dogPic; }
+  dog.el.classList.toggle('run', !!d.run); put(dog, d.x, d.y); say(); $('tally').textContent = tally();
+}
+function run(from, to, ms, step) {              // plays time forward after a move; tap the map to skip
+  const me = ++busy; skip = false; if (still || to <= from) { now = to; step(to); return Promise.resolve(true); }
+  return new Promise(done => { let t0; const f = t => { if (me !== busy) return done(false); t0 ??= t; const k = skip ? 1 : Math.min(1, (t - t0) / ms); now = from + (to - from) * k; step(now); k < 1 ? requestAnimationFrame(f) : done(true); }; requestAnimationFrame(f); });
+}
+
+/* ---------- moves ---------- */
+function choices() {
+  const {walk, id, dir, i} = g.on; if (walk) return nearby[g.at].map(([s, m]) => ({key: s, s, m}));
+  const L = net[id], out = []; for (let j = i + (dir ? -1 : 1); j >= 0 && j < L.stops.length; j += dir ? -1 : 1) out.push({key: j, s: L.stops[j], m: ride(id, i, j)}); return out;
+}
+async function wait(id, dir) {
+  const t0 = g.t, rows = board(g.tt, g.at, t0), eta = dogHere(g); takeBus(g, id, dir); keep(); playing = true;
+  const ok = await run(t0, g.t, Math.min(1800, 220 * (g.t - t0)), () => { place(); list(rows, eta, [id, dir]); }); if (!ok) return; playing = false;
+  if (!g.over) seen(id, dir, g.on.i); draw();
+}
+async function go(key) {
+  const on = g.on, a = g.at, t0 = g.t; let to, at;
+  if (on.walk) { to = key; const w = walkMin(a, to); walkTo(g, to); footpath(a, to); at = t => between(a, to, (t - t0) / w); }
+  else { getOff(g, key); to = net[on.id].stops[key]; trail(on.id, on.i, g.over?.k ?? key); at = t => along(on.id, on.i, key, t - on.dep); }
+  keep(); pick = null; dots([]); playing = true; $('panel').innerHTML = `<h2>${on.walk ? 'Walking' : title(on.id)} to ${name(to)}</h2><p id="tock"></p>${street(on.walk ? `<g class="step" style="transform-origin:180px 150px">${boySvg(146, 50, 100)}</g>` : `<g class="bob"><g transform="translate(180 152) scale(2.7)">${vehicleSvg(on.id, net[on.id].kind, net[on.id].color, boySvg(-14, -51, 42))}</g></g>`, true)}`; if (on.walk) boy.el.innerHTML = `<g class="step">${boyPic}</g>`;
+  const ok = await run(t0, g.t, 700 + Math.min(3500, 95 * (g.t - t0)), t => { put(boy, ...at(t)); place(); }); if (!ok) return; playing = false;
+  boy.el.innerHTML = boyPic; if (g.over?.how !== 'foot') put(boy, ...XY(g.at)); shown = ''; place(); draw();
+}
+
+/* ---------- drawing ---------- */
+function dots(all) {
+  for (const m of [...marks]) if (m.key != null) drop(m);
+  for (const c of all) { const on = c.key === pick, [x, y] = XY(c.s), r = frame && x > (frame[0] + frame[2]) / 2;
+    mark('g-dots', `<circle r="${on ? 8 : 5}" fill="${on ? 'var(--ink)' : 'var(--land)'}" stroke="${g.on.walk ? 'var(--ink)' : net[g.on.id].color}" stroke-width="2.5"/>${on ? `<text x="${r ? -13 : 13}" y="5" text-anchor="${r ? 'end' : 'start'}" font-size="14" font-weight="700" fill="var(--ink)" stroke="var(--land)" stroke-width="4" paint-order="stroke">${name(c.s)}</text>` : ''}`, x, y).key = c.key; }
+}
+let showAll = false;
+function list(rows, eta, chosen) {
+  const left = t => { const n = Math.max(0, Math.ceil(t - now - .001)); return n ? n + ' min' : 'Now'; };
+  const late = rows.filter(r => r.dep > eta).length, hide = !chosen && !showAll && late > 3;
+  const row = r => r.dog ? `<li><div class="dog"><svg viewBox="0 0 176 88">${TOCK}</svg><span>Tock gets here</span><span>${left(eta)}</span></div></li>` :
+    `<li><button data-id="${r.id}" data-dir="${r.dir}" class="${r.dep > eta ? 'late' : ''}" ${chosen ? 'disabled' : ''}><i class="${net[r.id].kind}" style="background:${net[r.id].color}">${r.id}</i><span>${net[r.id].signs[r.dir]}</span><span>${left(r.dep)}</span></button></li>`;
+  const near = !chosen && walkMin(g.at, puz.to);
+  $('rows').innerHTML = (near ? `<li><button data-walk="1"><b>Walk</b><b>To ${spot()[1]}</b><b>${near} min</b></button></li>` : '') + (nearby[g.at].length ? `<li><button data-id="W" ${chosen ? 'disabled' : ''}><b>Walk</b><span>To ${near ? 'another' : 'a'} nearby stop</span></button></li>` : '') +
+    [...rows.map(r => ({...r, k: r.dep})), {dog: 1, k: eta + .5}].sort((a, b) => a.k - b.k).filter(r => !hide || r.dog || r.dep <= eta).map(row).join('') + (hide ? `<li><button class="more" data-do="all">Show ${late} more that leave after Tock gets here</button></li>` : '');
+}
+function draw() {
+  $('b-day').setAttribute('aria-pressed', mode === 'day'); $('b-pr').setAttribute('aria-pressed', mode === 'practice'); $('goal').textContent = 'Get to ' + spot()[1]; $('about').textContent = spot()[2]; $('tally').textContent = tally(); frame = null;
+  if (g.over) { dots([]); look(); return finish(); }
+  if (!g.on) {
+    dots([]); look(); $('panel').innerHTML = `<h2>${name(g.at)}</h2><p id="tock"></p><ul id="rows"></ul>`; say(); showAll = false;
+    $('panel').scrollTop = 0; return list(board(g.tt, g.at, g.t), dogHere(g));
+  }
+  const {walk, id, dir, i} = g.on, all = choices(), ps = [XY(g.at), ...(walk ? all.map(c => XY(c.s)) : pts(id, i, dir ? 0 : net[id].stops.length - 1))], xs = ps.map(q => q[0]), ys = ps.map(q => q[1]);
+  boy.el.innerHTML = walk ? boyPic : vehicle(id, 'boy'); frame = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; dots(all); look();
+  $('panel').innerHTML = `<h2>${walk ? 'Walk to' : title(id) + ' to ' + net[id].signs[dir]}</h2><p id="tock"></p><p>${walk ? `He is ${count(dogHere(g) - g.t, 'minute')} behind you and runs twice as fast as you walk.` : 'Where do you get off?'}</p>
+  <ul>${all.map(c => `<li><button class="name" data-stop="${c.key}" aria-current="${c.key === pick}"><span>${name(c.s)}${walkMin(c.s, puz.to) == null ? '' : `<small>${walkMin(c.s, puz.to) ? walkMin(c.s, puz.to) + ' min walk to' : 'Right by'} ${spot()[1]}</small>`}</span><span>${c.m} min</span></button></li>`).join('')}</ul>${walk ? '<button class="act" data-do="back">Back</button>' : ''}`;
+  say(); $('panel').scrollTop = 0; document.querySelector('[aria-current=true]')?.scrollIntoView({block: 'nearest'});
+}
+function finish() {
+  const o = g.over;
+  $('panel').innerHTML = `<h2>${o.win ? `${big(spot()[1])}, ${tally()}` : o.how === 'foot' ? `Tock caught you walking to ${name(o.to)}` : o.how === 'aboard' ? `Tock got on at ${name(g.at)}` : o.how === 'beaten' ? `Tock beat you to ${name(g.at)}` : `Tock caught you at ${name(g.at)}`}</h2>
+  <p>${o.win ? '' : tally() + '. '}${o.win ? `Tock got there ${o.lead ? count(o.lead, 'minute') + ' later' : 'at the same time'} and ate the treat.` : 'He ate the treat.'}</p>${street(`${boySvg(238, 46, 104, 'up')}${o.win ? treatSvg(296, 82, 30) : ''}<g class="leap run">${o.win ? '' : treatSvg(232, 84, 28)}${tockSvg(o.win ? 104 : 90, 78, 148)}</g>${o.win ? `<g><path d="M96 8h136q8 0 8 8v18q0 8-8 8h-4l14 14-32-14H96q-8 0-8-8V16q0-8 8-8z" fill="#fff" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><text x="164" y="30" text-anchor="middle" font-size="15" font-weight="700" fill="${INK}">Come to the valley!</text></g>` : ''}`)}
+  ${mode === 'day' ? '<p>New puzzle tomorrow.</p><button class="act" data-do="copy">Copy result</button>' : '<button class="act" data-do="more">New puzzle</button><button class="act" data-do="again">Same one again</button>'}<p id="text"></p>`;
+}
+const acts = {
+  all() { showAll = true; const top = $('panel').scrollTop; list(board(g.tt, g.at, g.t), dogHere(g)); $('panel').scrollTop = top; },
+  back() { g.on = null; pick = null; draw(); }, again() { start(); keep(); }, more() { pr = null; enter('practice'); },
+  async copy(b) {
+    const o = g.over, rides = g.log.filter(q => q[0] === 'W' || q[2] != null).map(([id]) => id === 'W' ? '🚶' : net[id].kind === 'cable' ? '🚃' : net[id].kind === 'train' ? '🚋' : '🚌').join('');
+    const t = `Come to the Valley, ${new Date().toLocaleDateString('en-US', {month: 'short', day: 'numeric'})}\n📍 ${name(puz.from)}\n🏁 ${big(spot()[1])} ${spot()[3]}\n${rides}${o.win ? '🦴' : '💥🐕'}\n${o.win ? `⏱️ ${tally()}\n🐕 Tock was ${count(o.lead, 'minute')} behind` : `🐕 Tock caught me after ${tally()}`}${pageLink() && '\n' + pageLink()}`;
+    try { await navigator.clipboard.writeText(t); b.textContent = 'Copied'; } catch { $('text').style.whiteSpace = 'pre-line'; $('text').textContent = t; }
+  }
+};
+$('panel').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || playing) return; const d = b.dataset;
+  if (d.do) acts[d.do](b); else if (d.stop) go(g.on.walk ? d.stop : +d.stop); else if (d.walk) { g.on = {walk: true}; go(puz.to); } else if (d.id === 'W') { g.on = {walk: true}; draw(); } else if (d.id) wait(d.id, +d.dir);
+});
+svg.addEventListener('click', e => {             // tap a dot to see which stop it is
+  if (playing) { skip = true; return; } if (!g.on) return;
+  const r = svg.getBoundingClientRect(), x = view.x + (e.clientX - r.left) * px, y = view.y + (e.clientY - r.top) * px; let best = 40 * px, hit = null;
+  for (const m of marks) if (m.key != null) { const d = Math.hypot(m.x - x, m.y - y); if (d < best) { best = d; hit = m.key; } }
+  if (hit != null) { pick = hit; draw(); }
+});
+$('pals').innerHTML = `<svg viewBox="0 0 260 112" style="width:240px;max-width:100%" aria-hidden="true">${boySvg(176, 4, 106)}${tockSvg(6, 34, 152)}</svg>`;
+$('b-how').onclick = () => $('how').showModal(); $('how-x').onclick = () => $('how').close(); $('how').onclick = e => { if (e.target === $('how')) $('how').close(); };
+$('b-day').onclick = () => enter('day'); $('b-pr').onclick = () => enter('practice');
+document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'day' && puz.day !== day()) enter('day'); });
+const boot = d => { if (d?.v === 7) pr = d.pr; enter(d?.v === 7 && d.mode === 'practice' ? 'practice' : 'day');
+  let met = false; try { met = localStorage.getItem('valley-met'); localStorage.setItem('valley-met', '1'); } catch {} if (!met && !g.log.length) $('how').showModal(); };
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
+}
+</script>
+</body></html>
