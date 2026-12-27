@@ -32,7 +32,7 @@ li>.name{grid-template-columns:minmax(0,1fr) auto}
 i{font-style:normal;font-weight:700;color:#fff;text-align:center;line-height:28px;height:28px}i.train{width:28px;border-radius:50%}
 .act{border:1px solid var(--ink);padding:10px 14px;min-height:44px;margin:14px 8px 0 0}
 @media(min-width:800px){body{grid-template:auto minmax(0,1fr)/minmax(0,3fr) minmax(300px,2fr)}header{grid-column:1/-1}}
-</style></head><body>
+.mv{margin-top:12px!important;display:flex;justify-content:space-between}.sub,#t2{color:var(--grey);font-weight:400}.sub{font-size:15px;margin-top:0!important}#panel ul{margin-top:4px}#goal,#tally,#about{display:none}header{padding-bottom:0}</style></head><body>
 <header><nav><strong>Come to the Valley</strong><button id="b-day">Today</button><button id="b-pr">Practice</button><button id="b-how">Help</button></nav><h1 id="goal"></h1><p id="tally"></p><p id="about"></p></header>
 <div id="map"><svg id="svg" role="img" aria-label="Map of San Francisco without labels, showing the boy, the dog and the finish"></svg></div>
 <main id="panel"></main>
@@ -622,11 +622,11 @@ function whereTock(t) {
   const L = net[d.id], st = d.dir ? -1 : 1; let j = d.i; while (j !== d.j && d.dep + ride(d.id, d.i, j + st) <= t) j += st;
   return `Tock is on the ${theLine(d.id)}, ${d.dep + ride(d.id, d.i, j) === Math.floor(t) ? 'at' : 'just past'} ${name(L.stops[j])}`;
 }
-const say = () => { const e = $('tock'), w = whereTock(now) + '.' + (!g.on && !g.over && !playing ? ` He gets to you in ${dogHere(g) - g.t} min.` : ''); if (e && e.textContent !== w) e.textContent = w; };
+const say = () => { const e = $('tock'), w = !g.on && !g.over && !playing ? `Tock: ${dogHere(g) - g.t} min away` + (now < g.dog[0].from ? '' : ', ' + whereTock(now).replace(/^Tock is /, '')) : whereTock(now) + '.'; if (e && e.textContent !== w) e.textContent = w; };
 function place() {
   const d = dogAt(now), beside = !d.id && Math.hypot(d.x - boy.x, d.y - boy.y) < 20 * px, key = (d.id || '') + beside;
   if (key !== shown) { shown = key; dog.el.innerHTML = d.id ? vehicle(d.id, 'dog') : beside ? `<g transform="translate(-36 2)">${dogPic}</g>` : dogPic; }
-  dog.el.classList.toggle('run', !!d.run); put(dog, d.x, d.y); say(); $('tally').textContent = tally();
+  dog.el.classList.toggle('run', !!d.run); put(dog, d.x, d.y); say(); $('tally').textContent = tally(); if ($('t2')) $('t2').textContent = tally();
 }
 function run(from, to, ms, step) {              // plays time forward after a move; tap the map to skip
   const me = ++busy; skip = false; if (still || to <= from) { now = to; step(to); return Promise.resolve(true); }
@@ -669,15 +669,15 @@ function list(rows, eta, chosen) {
     [...rows.map(r => ({...r, k: r.dep})), {dog: 1, k: eta + .5}].sort((a, b) => a.k - b.k).filter(r => !hide || r.dog || r.dep <= eta).map(row).join('') + (hide ? `<li><button class="more" data-do="all">Show ${late} more that leave after Tock gets here</button></li>` : '');
 }
 function draw() {
-  $('b-day').setAttribute('aria-pressed', mode === 'day'); $('b-pr').setAttribute('aria-pressed', mode === 'practice'); $('goal').textContent = 'Get to ' + spot()[1]; $('about').textContent = spot()[2]; $('tally').textContent = tally(); frame = null;
+  $('b-day').setAttribute('aria-pressed', mode === 'day'); $('b-pr').setAttribute('aria-pressed', mode === 'practice'); $('goal').textContent = 'Destination: ' + big(spot()[1]); $('about').textContent = spot()[2]; $('tally').textContent = tally(); frame = null;
   if (g.over) { dots([]); look(); return finish(); }
   if (!g.on) {
-    dots([]); look(); $('panel').innerHTML = `<h2>${name(g.at)}</h2><p id="tock"></p><ul id="rows"></ul>`; say(); showAll = false;
+    dots([]); look(); $('panel').innerHTML = `<p>Goal: get to <b>${spot()[1]}</b> before Tock catches you</p><p class="sub">${spot()[2]}</p><p>Current location: <b>${name(g.at)}</b></p><p id="tock"></p><p class="mv"><b>Your move:</b><span id="t2">${tally()}</span></p><ul id="rows"></ul>`; say(); showAll = false;
     $('panel').scrollTop = 0; return list(board(g.tt, g.at, g.t), dogHere(g));
   }
   const {walk, id, dir, i} = g.on, all = choices(), ps = [XY(g.at), ...(walk ? all.map(c => XY(c.s)) : pts(id, i, dir ? 0 : net[id].stops.length - 1))], xs = ps.map(q => q[0]), ys = ps.map(q => q[1]);
   boy.el.innerHTML = walk ? boyPic : vehicle(id, 'boy'); frame = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; dots(all); look();
-  $('panel').innerHTML = `<h2>${walk ? 'Walk to' : title(id) + ' to ' + net[id].signs[dir]}</h2><p id="tock"></p><p>${walk ? `He is ${count(dogHere(g) - g.t, 'minute')} behind you and runs twice as fast as you walk.` : 'Where do you get off?'}</p>
+  $('panel').innerHTML = `<p>Goal: get to <b>${spot()[1]}</b> before Tock catches you</p><p class="sub">${spot()[2]}</p><p>${walk ? `Current location: <b>${name(g.at)}</b>` : `Riding: <b>${title(id)}</b> to ${net[id].signs[dir]}`}</p><p id="tock"></p><p class="mv"><b>Your move: ${walk ? 'walk to' : 'get off at'}</b><span id="t2">${tally()}</span></p>
   <ul>${all.map(c => `<li><button class="name" data-stop="${c.key}" aria-current="${c.key === pick}"><span>${name(c.s)}${walkMin(c.s, puz.to) == null ? '' : `<small>${walkMin(c.s, puz.to) ? walkMin(c.s, puz.to) + ' min walk to' : 'Right by'} ${spot()[1]}</small>`}</span><span>${c.m} min</span></button></li>`).join('')}</ul>${walk ? '<button class="act" data-do="back">Back</button>' : ''}`;
   say(); $('panel').scrollTop = 0; document.querySelector('[aria-current=true]')?.scrollIntoView({block: 'nearest'});
 }
