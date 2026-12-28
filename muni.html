@@ -16,6 +16,8 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--
 body{color:var(--ink);font:500 16px/1.2 Lexend,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #top{pointer-events:none}
+#out{position:absolute;z-index:1;top:calc(14px + env(safe-area-inset-top,0px));right:14px;width:60px;height:60px;border-radius:50%;background:var(--tray);box-shadow:0 1px 6px #0b1a2440}
+#out[hidden]{display:none}#out svg{display:block;margin:auto}
 #tray{position:absolute;inset:auto 0 0;background:var(--tray);padding-bottom:env(safe-area-inset-bottom,0px)}
 #info{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 16px;padding:14px 16px 0}
 #info[hidden]{display:none}
@@ -54,6 +56,7 @@ details p{font-size:13px;margin-top:0}details p+p{margin-top:8px}
 <body>
 <canvas id="base" role="img" aria-label="Map of San Francisco with every Muni line"></canvas>
 <canvas id="top" aria-hidden="true"></canvas>
+<button id="out" aria-label="Show all lines" hidden><svg width="26" height="26" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="m3 3 12 12M15 3 3 15"/></svg></button>
 <div id="tray">
   <div id="info" hidden><h1 id="name" aria-live="polite"></h1><div id="vars" role="group" aria-label="Versions of this line"></div></div>
   <div id="lines" role="group" aria-label="Lines"></div>
@@ -65,7 +68,7 @@ details p{font-size:13px;margin-top:0}details p+p{margin-top:8px}
     <dt><svg width="72" height="16" fill="none" stroke-linecap="round"><path d="M7 8h58" stroke="#7b4fc9" stroke-width="11"/><path d="M16 8h.01M36 8h.01M56 8h.01" stroke="#fff" stroke-width="5"/></svg></dt><dd>Goes both ways, with a dot for each stop</dd>
     <dt><svg width="72" height="16" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h58" stroke="#7b4fc9" stroke-width="13"/><path d="m16 4.500 4 3.500-4 3.500m16-7 4 3.500-4 3.500m16-7 4 3.500-4 3.500" stroke="#fff" stroke-width="2.500"/></svg></dt><dd>Goes one way, follow the arrows</dd>
   </dl>
-  <p>Zoom in to see names: stops are in the line’s color, streets are gray. Tap a lit line again to see the next line on that street.</p>
+  <p>Zoom in to see names: stops are in the line’s color, streets are gray. Tap the X to see all the lines again.</p>
   <details><summary>About the data</summary>
     <p>Routes and stops are from the SFMTA schedule for August 29, 2026 to January 15, 2027. This is not an official Muni map. Parks and street names are from DataSF. Shoreline and lakes are from the US Census Bureau.</p>
     <p>Reproduced with permission granted by the City and County of San Francisco. The information has been provided by means of a nonexclusive, limited, and revocable license granted by the City and County of San Francisco.</p>
@@ -431,7 +434,7 @@ function band(s,k){ // screen path of one direction, nudged clear of its partner
   });
 }
 function drawTop(){
-  screen(t);t.clearRect(0,0,W,H);lit=[];ends=[];if(!sel)return;
+  screen(t);t.clearRect(0,0,W,H);lit=[];ends=[];if(!sel)return;if(active())ends.push([W-80,0,W,80]); // keep names out from under the x
   const v=sel,L=v.line;t.globalAlpha=clamp(fade*1.4,0,1);t.lineJoin=t.lineCap='round';
   const strokeAll=(ps,c,w)=>{t.strokeStyle=c;t.lineWidth=w;t.beginPath();ps.forEach(p=>trace(t,p));t.stroke()};
   const B=v.B.map(p=>p.map(q=>[sx(q),sy(q)])),S=v.S.map(s=>({c:s.c,s,p:band(s,view.k)}));
@@ -467,7 +470,7 @@ function drawTop(){
     const cy=(v.box[1]+v.box[3])/2,first=wy<cy?-20:20;let best=null,cost=1e9;
     for(const[dx,dy]of[[0,first],[0,-first],[u+12,0],[-u-12,0],[u*.7,first],[-u*.7,first]]){
       const lx=clamp(x+dx,u+6,W-u-6),ly=y+dy,b=[lx-u,ly-10,lx+u,ly+10];let c=Math.abs(lx-x-dx)*2;
-      if(put.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))c+=900;if(ly<12||ly>H-tray()-10)c+=900;
+      if(put.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))c+=900;if(over(b,[W-80,0,W,80]))c+=900;if(ly<12||ly>H-tray()-10)c+=900;
       for(const q of lit)if(q[0]>b[0]-3&&q[0]<b[2]+3&&q[1]>b[1]-2&&q[1]<b[3]+2)c+=8;
       for(const[,ex,ey]of v.e){const q=[sx([ex,ey]),sy([ex,ey])];if((ex!==wx||ey!==wy)&&q[0]>b[0]-8&&q[0]<b[2]+8&&q[1]>b[1]-16&&q[1]<b[3]+16)c+=300}
       if(c<cost){cost=c;best=[lx,ly,b]}
@@ -506,16 +509,16 @@ function fit(b,pad,cap=1e9){
 function select(v,scroll=true){
   if(!sel)back={...view};
   const same=sel&&sel.line===v.line;sel=v;pair(v);
-  const l=v.line;document.body.classList.add('on');$('info').hidden=false;$('name').textContent=l.n;
+  const l=v.line;document.body.classList.add('on');$('info').hidden=$('out').hidden=false;$('name').textContent=l.n;
   $('info').style.setProperty('--c',l.c);
   if(!same)$('vars').replaceChildren(...(l.v.length>1?l.v:[]).map(q=>{const b=document.createElement('button');b.textContent=q.n;b.onclick=()=>select(q,false);b.v=q;return b}));
   for(const b of $('vars').children)b.setAttribute('aria-pressed',b.v===v);
   for(const q of LINES)q.btn.setAttribute('aria-pressed',q===l);
   if(scroll)center(l.btn);
-  go(fit(v.box,[44,46,38],.16),1);
+  go(fit(v.box,[44,84,38],.16),1);
 }
 function clear(){
-  if(!sel)return;document.body.classList.remove('on');$('info').hidden=true;
+  if(!sel)return;document.body.classList.remove('on');$('info').hidden=$('out').hidden=true;
   for(const q of LINES)q.btn.setAttribute('aria-pressed',false);
   const was=sel;go(back||home,0,()=>{if(sel===was){sel=null;paint()}});sel.leaving=true;
   leaving=was;
@@ -531,6 +534,7 @@ $('lines').append(...LINES.map(l=>{
 }));
 const more=document.createElement('button'),card=$('card');
 more.id='more';more.className='m';more.textContent='i';more.setAttribute('aria-label','About this map');more.setAttribute('aria-haspopup','dialog');more.onclick=()=>{card.querySelector('details').open=false;card.showModal()};$('lines').append(more);
+$('out').onclick=clear;
 $('shut').onclick=()=>card.close();
 card.addEventListener('click',e=>{if(e.target!==card)return;const b=card.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)card.close()});
 $('lines').addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){$('lines').scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
@@ -553,12 +557,8 @@ function near(px,py){
   return o;
 }
 function tap(x,y){
-  const all=near(x,y),s=active();
-  if(s){
-    const me=all.find(q=>q.l===s.line);if(!me||me.d>20)return clear();
-    // tapped the lit line again: step to the next line sharing this street
-    const here=all.filter(q=>q.l===s.line||q.d<12);if(here.length>1)choose(here[(here.indexOf(me)+1)%here.length].v);return;
-  }
+  if(active())return; // focused on a line: only the x lets go, so a stray tap never loses your place
+  const all=near(x,y);
   const c=all.sort((p,q)=>p.d-q.d);if(c.length&&c[0].d<22){
     const tie=c.filter(q=>q.d<c[0].d+2);tie.sort((p,q)=>LINES.indexOf(p.l)-LINES.indexOf(q.l));choose(tie[0].v);
   }
@@ -586,7 +586,7 @@ const ALL=box(LINES.flatMap(l=>l.v.map(v=>[[v.box[0],v.box[1]],[v.box[2],v.box[3
 function size(){
   W=innerWidth;H=innerHeight;R=min(3,devicePixelRatio||1);for(const c of[A,T]){c.width=W*R;c.height=H*R}
   const i=$('info').hidden;$('info').hidden=true;home=fit(ALL,[12,14,12]);$('info').hidden=i;
-  const s=active();fly=null;if(s){back=home;fade=1;view=fit(s.box,[44,46,38],.16)}else{sel=leaving=null;fade=0;view={...home}}
+  const s=active();fly=null;if(s){back=home;fade=1;view=fit(s.box,[44,84,38],.16)}else{sel=leaving=null;fade=0;view={...home}}
   paint();
 }
 theme();size();addEventListener('resize',size);
