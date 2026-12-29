@@ -47,10 +47,12 @@ i{font-style:normal;font-weight:700;color:#fff;text-align:center;line-height:28p
   </ol>
   <p>Today's puzzle is the same for everyone and you get one try. Compare your minutes and transfers with friends. Practice puzzles are random, and you can play as many as you like.</p>
   <button class="act" id="how-x">Play</button>
+  <details style="margin-top:14px;color:var(--grey);font-size:13px"><summary>About the stops</summary>Not an official Muni game. Stops near each destination come from SFMTA's schedule. Reproduced with permission granted by the City and County of San Francisco. The information has been provided by means of a nonexclusive, limited, and revocable license granted by the City and County of San Francisco. It is provided "as is," without warranty of any kind, and the City does not guarantee its accuracy or completeness and assumes no responsibility for anyone's use of it.</details>
 </dialog>
 <script>
 /* Come to the Valley: the city, the lines and the rules. No drawing in here.
    Stops are the main ones only, placed approximately. Neighbouring stops a block or two apart are merged.
+   NEAR, further down, adds real stops close to the finish, only in games that end there.
    Frequencies are SFMTA's published weekday midday ones. */
 const STOPS = {
   EMB:['Embarcadero Station',37.7930,-122.3969], FER:['Ferry Building',37.7955,-122.3935], MTG:['Montgomery Station',37.7891,-122.4016],
@@ -285,7 +287,205 @@ PAL|Old Skool Cafe|Soul food and live jazz, run by young people|🎷|37.7353|-12
 WHF|Abacá|Filipino|🍚|37.8057|-122.4173`.split('\n').map(l => l.split('|'));
 const PLACES = [...new Set(GOALS.map(q => q[0]))], goalWalk = {};      // and where it can start
 
-const net = {}, atStop = {};
+/* Real stops within walking range of a finish that aren't main stops, where a line gets you at least 3 minutes closer than its main stops do.
+   They exist only in games with that finish. Each: finish, stop name (or the code of a main stop the line also serves), where it is, and line>the main stop it comes after (^ = before the first).
+   Made from SFMTA's schedule by cttv-src/near.js. Run that again after changing STOPS, LINES or GOALS. */
+const NEAR = `Lands End|45th Ave & Balboa|37.7752|-122.5060|18>B33 31>B33
+Lands End|Cabrillo & La Playa|37.7736|-122.5100|5R>LPF
+Aquatic Park|Powell & Beach|37.8080|-122.4125|39>P39
+Aquatic Park|Powell & North Point|37.8065|-122.4122|8>P39
+Twin Peaks|Hoffman & 22nd St|37.7540|-122.4409|35>CAS
+Washington Square|Broadway & Stockton|37.7976|-122.4083|12>CHI
+Washington Square|Jackson & Mason|37.7955|-122.4117|PH>PCA
+Washington Square|North Point & Mason|37.8065|-122.4135|28>^
+Alamo Square|Hayes & Pierce|37.7755|-122.4344|6>HAF
+Alamo Square|Buena Vista Ter & Buena Vista Ave E|37.7688|-122.4383|37>CHM
+Buena Vista Park|Buena Vista Ave E & Buena Vista Ter|37.7677|-122.4402|37>CHM
+Precita Park|25th St & Potrero|37.7514|-122.4067|33>P24
+Precita Park|Kansas & 26th St|37.7508|-122.4021|19>DH20
+Bernal Heights Park|Folsom & Ripley|37.7443|-122.4134|67>CFO
+Bernal Heights Park|BYC|||9R>P24
+Bernal Heights Park|30th St & Dolores|37.7423|-122.4240|J>C30
+Glen Canyon Park|Bosworth & Elk|37.7350|-122.4401|44>PTP
+Glen Canyon Park|Diamond & Diamond Heights|37.7382|-122.4374|52>GLN
+Glen Canyon Park|Teresita & Stillings|37.7345|-122.4453|36>FOE
+Stern Grove|19th Ave & Eucalyptus|37.7313|-122.4748|28R>T19
+Stern Grove|14th Ave & Ulloa|37.7415|-122.4702|48>Q19
+McLaren Park|Mansell & John F Shelley|37.7188|-122.4183|29>MOC
+McLaren Park|Sunnydale & West Access Rd|37.7136|-122.4222|9R>SUN
+McLaren Park|Visitacion Valley Middle School|37.7162|-122.4139|56>VVM
+McLaren Park|Visitacion & Britton|37.7128|-122.4124|8>ARL
+the Conservatory of Flowers|Fulton & 4th Ave|37.7738|-122.4613|5>FST
+the Conservatory of Flowers|Fulton & Arguello|37.7744|-122.4584|33>TAR 5R>FUM
+the Conservatory of Flowers|Cole & Haight|37.7694|-122.4508|37>COL 43>HMA
+the Conservatory of Flowers|FPP|||28R>GPP
+the Japanese Tea Garden|de Young Museum|37.7705|-122.4689|44>ACS
+the Japanese Tea Garden|FPP|||28R>GPP
+the Botanical Garden|Irving & 8th Ave|37.7640|-122.4654|N>UCS
+the Botanical Garden|FPP|||28R>GPP
+Lake Merced|Lake Merced & Lakeshore|37.7294|-122.4941|18>LKS
+Lake Merced|Sunset & Ocean|37.7317|-122.4939|29>LKS 58>LKS
+Lake Merced|Lake Merced Blvd & SF State|37.7261|-122.4843|57>PKM
+Presidio Tunnel Tops|Mason St, Sports Basement|37.8036|-122.4590|30>CRF
+Presidio Tunnel Tops|Richardson & Francisco|37.8004|-122.4474|28>DVC
+Yerba Buena Gardens|Mission & 3rd St|37.7860|-122.4025|14>MTG 14R>MTG 8>PWL 15>MTG 30>PWL 45>PWL
+Yerba Buena Gardens|Market & 4th St|37.7866|-122.4046|7>MTG 5R>MTG
+Yerba Buena Gardens|Jones & Turk|37.7830|-122.4125|27>LVG
+Yerba Buena Gardens|McAllister & Jones|37.7812|-122.4122|5>^
+Salesforce Park|Mission & Fremont|37.7903|-122.3968|7>^ 14>EMB 5R>^ 14R>EMB 38R>^
+Salesforce Park|Salesforce Transit Center|37.7900|-122.3952|38>^
+Salesforce Park|Market & 1st St|37.7909|-122.3992|F>EMB 9R>^
+Salesforce Park|3rd St & Mission|37.7864|-122.4021|8>PWL 30>PWL 45>PWL
+Sunset Dunes|Noriega & 48th Ave|37.7529|-122.5079|7>N46
+Alta Plaza Park|Jackson & Steiner|37.7922|-122.4363|24>JFI
+Alta Plaza Park|Sutter & Scott|37.7855|-122.4381|2>FMG
+Lafayette Park|Sacramento & Octavia|37.7908|-122.4275|1>VNC
+Lafayette Park|Washington & Webster|37.7917|-122.4328|24>^
+Lafayette Park|Sutter & Octavia|37.7869|-122.4271|2>VNG
+Lafayette Park|Lombard & Laguna|37.8004|-122.4309|28>NPV 30>CHF 43>FMC
+the Palace of Fine Arts|Mason St & Yacht Rd|37.8048|-122.4489|30>CRF
+the Palace of Fine Arts|Richardson & Francisco|37.8004|-122.4474|28>DVC
+Holly Park|MMU|||14R>M30
+Holly Park|San Jose & Randall|37.7394|-122.4243|J>C30
+Holly Park|Chenery & Miguel|37.7371|-122.4278|35>DIH
+Holly Park|Silver & Cambridge|37.7291|-122.4194|44>MSI
+Holly Park|Mission & Powers|37.7462|-122.4194|12>CCM
+Heron's Head Park|Evans & Middle Point|37.7377|-122.3793|19>EVK 44>HUD
+the crooked block of Lombard Street|Union & Leavenworth|37.7994|-122.4175|45>VNU
+the crooked block of Lombard Street|Columbus & Francisco|37.8042|-122.4160|30>HYB PM>WSQ
+the crooked block of Lombard Street|Clay & Leavenworth|37.7930|-122.4163|1>CHI
+the 16th Avenue Tiled Steps|16th Ave & Moraga|37.7563|-122.4736|66>Q19
+the 16th Avenue Tiled Steps|N19|||28R>J19
+the 16th Avenue Tiled Steps|22nd Ave & Moraga|37.7559|-122.4797|7>L19
+the 16th Avenue Tiled Steps|9th Ave & Moraga|37.7567|-122.4659|6>J9
+the 16th Avenue Tiled Steps|9th Ave & Lawton|37.7585|-122.4660|43>J9 44>J9
+the San Francisco Zoo|Zoo Rd & Armory Rd|37.7307|-122.5016|58>LKJ
+Pier 39|Powell & Beach|37.8076|-122.4121|28>^
+Pier 39|Columbus & Chestnut|37.8038|-122.4151|30>HYB
+Fisherman's Wharf|Powell & Beach|37.8080|-122.4125|39>P39
+Fisherman's Wharf|Powell & North Point|37.8065|-122.4122|8>P39
+the Ferry Building|Market & Steuart|37.7943|-122.3949|14R>^
+the Ferry Building|Spear & Market|37.7934|-122.3953|9R>^
+the Ferry Building|EMB|||38>^ 5R>^ 38R>^
+the Ferry Building|Kearny & Clay|37.7947|-122.4047|8>CHI
+Coit Tower|The Embarcadero & Sansome|37.8050|-122.4033|F>P39
+Coit Tower|Broadway & Montgomery|37.7981|-122.4040|12>CHI
+Coit Tower|Powell & Beach|37.8076|-122.4121|28>^
+Coit Tower|Powell & Jackson|37.7951|-122.4097|PH>PCA
+the Academy of Sciences|FPP|||28R>GPP
+the Academy of Sciences|Irving & 8th Ave|37.7640|-122.4654|N>UCS
+the Academy of Sciences|Arguello & Fulton|37.7744|-122.4583|33>TAR
+the de Young Museum|FPP|||28R>GPP
+the de Young Museum|Arguello & Fulton|37.7744|-122.4583|33>TAR
+the Legion of Honor|V.A. Hospital|37.7818|-122.5041|38>G33
+the Legion of Honor|Geary & 39th Ave|37.7795|-122.5007|38R>G33
+the Legion of Honor|Balboa & 40th Ave|37.7756|-122.5004|31>B33
+the Asian Art Museum|Turk & Larkin|37.7825|-122.4172|31>PWL
+SFMOMA|Mission & 3rd St|37.7865|-122.4016|14>MTG 14R>MTG 8>PWL 15>MTG 30>PWL 45>PWL
+SFMOMA|Jones & Ellis|37.7848|-122.4128|27>LVG
+the Exploratorium|Broadway & Sansome|37.7984|-122.4023|12>CHI
+the Exploratorium|Clay & Drumm|37.7953|-122.3975|1>^
+the Exploratorium|Columbus & Kearny|37.7973|-122.4057|8>WSQ
+the Exploratorium|Spear & Market|37.7934|-122.3953|9R>^
+the Exploratorium|EMB|||38>^ 5R>^ 38R>^
+the Cable Car Museum|Washington & Mason|37.7945|-122.4114|PH>PCA PM>PCA
+the Cable Car Museum|Clay & Mason|37.7937|-122.4108|1>CHI
+the Cable Car Museum|Sutter & Mason|37.7891|-122.4103|2>PWL
+the Cable Car Museum|Geary & Powell|37.7874|-122.4084|38>PWL 38R>PWL
+the Cable Car Museum|Polk & Washington|37.7935|-122.4212|19>VNP
+Grace Cathedral|California & Taylor|37.7915|-122.4126|C>PCA
+Grace Cathedral|Sacramento & Jones|37.7924|-122.4142|1>CHI
+Grace Cathedral|Leavenworth & California|37.7911|-122.4157|27>HJA
+Grace Cathedral|Sutter & Taylor|37.7889|-122.4120|2>PWL
+Grace Cathedral|LVG|||38R>PWL
+the Musée Mécanique|Powell & Beach|37.8080|-122.4125|39>P39
+Fort Mason Center|Fillmore & Beach|37.8044|-122.4371|22>^
+the Balmy Alley murals|Kansas & 25th St|37.7519|-122.4022|19>DH20
+the Opera House|Larkin & Grove|37.7789|-122.4165|19>GLK
+SFJAZZ|Hayes & Van Ness|37.7773|-122.4202|6>VNM
+SFJAZZ|Larkin & Grove|37.7789|-122.4165|19>GLK
+the Main Library|Turk & Hyde|37.7826|-122.4159|31>PWL
+Japantown|Geary & Webster|37.7846|-122.4310|38>VNG
+Japantown|Geary & Laguna|37.7849|-122.4282|38R>VNG
+Japantown|Sutter & Buchanan|37.7865|-122.4296|2>VNG
+Chinatown|Sutter & Stockton|37.7895|-122.4070|2>MTG
+Chinatown|Leavenworth & Clay|37.7929|-122.4160|27>HJA
+City Lights Books|Broadway & Columbus|37.7978|-122.4063|12>CHI 8>WSQ
+City Lights Books|Stockton & Pacific|37.7972|-122.4086|30>WSQ 45>WSQ
+City Lights Books|Powell & Jackson|37.7951|-122.4097|PH>PCA PM>PCA
+the Haas-Lilienthal House|Clay & Franklin|37.7919|-122.4245|1>VNC
+the Haas-Lilienthal House|Sutter & Gough|37.7872|-122.4249|2>VNG
+the Haas-Lilienthal House|Lombard & Gough|37.8009|-122.4277|28>NPV 30>CHF
+Minnesota Street Project|Connecticut & 25th St|37.7523|-122.3965|19>PTH
+the Hunters Point Shipyard|GAL|||15>HUD
+Chase Center|20th St & 3rd St|37.7605|-122.3887|55>^
+the ballpark|3rd St & Brannan|37.7793|-122.3932|15>MOS 30>MOS 45>MOS
+the ballpark|Harrison & 2nd St|37.7842|-122.3955|12>FOL
+the ballpark|Bryant & 4th St|37.7790|-122.3987|8>MOS
+the ballpark|4th St & Mission Bay North|37.7711|-122.3909|22>CHA
+City Hall|Larkin & Grove|37.7789|-122.4165|19>GLK
+Caltrain|CAL|||15>MOS
+Caltrain|Bryant & 4th St|37.7790|-122.3987|8>MOS
+Caltrain|Harrison & 4th St|37.7807|-122.3999|12>MOS
+Caltrain|4th St & Mission Bay North|37.7711|-122.3909|22>CHA
+Caltrain|7th St & Brannan|37.7733|-122.4034|19>S7F
+Stonestown|Junipero Serra & Ocean|37.7313|-122.4718|K>SFC
+SF State|Buckingham & 19th Ave|37.7257|-122.4754|18>STN 58>STN
+Noe Valley|24th St & Noe|37.7514|-122.4320|48>CA24
+Noe Valley|Valencia & 24th St|37.7519|-122.4207|27>CCM
+Noe Valley|Corbett Ave|37.7521|-122.4434|37>CLP
+West Portal|Miraloma Dr|37.7377|-122.4615|43>FHS
+Diamond Heights|Castro & 26th St|37.7482|-122.4339|24>CA24
+Diamond Heights|O'Shaughnessy & Del Vale|37.7414|-122.4460|44>PTP
+Diamond Heights|Teresita & El Sereno Ct|37.7389|-122.4460|36>FOE
+Parkmerced|Brotherhood Way|37.7146|-122.4802|58>DCB
+Parkmerced|19th Ave & Buckingham|37.7259|-122.4752|18>STN
+Shizen|Mission & 14th St|37.7678|-122.4200|14>VNS 49>VNS
+Shizen|Market & Guerrero|37.7706|-122.4250|F>VNS
+Shizen|Haight & Gough|37.7731|-122.4223|7>VNS
+Shizen|Hayes & Gough|37.7769|-122.4233|6>VNM
+Wildseed|Union & Buchanan|37.7974|-122.4323|45>UNF
+Greens|Fillmore & Beach|37.8044|-122.4371|22>^
+Golden Era|Larkin & Golden Gate|37.7817|-122.4171|19>GLK
+Golden Era|Turk & Larkin|37.7825|-122.4172|31>PWL
+Golden Era|McAllister & Larkin|37.7805|-122.4174|5>CIV
+Golden Era|McAllister & Hyde|37.7806|-122.4159|6>CIV
+Rad Radish|Hayes & Van Ness|37.7773|-122.4202|6>VNM
+Rad Radish|Larkin & Grove|37.7789|-122.4165|19>GLK
+Om Sabor|Grove & Gough|37.7777|-122.4233|6>VNM
+Om Sabor|Larkin & Grove|37.7789|-122.4165|19>GLK
+Cha-Ya|18th St & Valencia|37.7617|-122.4214|33>DOL
+Cha-Ya|Mission & 18th St|37.7618|-122.4195|14>M16 49>M16
+Cha-Ya|Mission & 20th St|37.7591|-122.4190|14R>M16
+Cha-Ya|Folsom & 18th St|37.7619|-122.4151|12>F16
+Beloved Cafe|18th St & Valencia|37.7617|-122.4214|33>DOL
+Peña Pachamama|Broadway & Stockton|37.7976|-122.4083|12>CHI
+Peña Pachamama|Jackson & Mason|37.7955|-122.4117|PH>PCA
+Peña Pachamama|North Point & Mason|37.8065|-122.4135|28>^
+Lucky Creation|Powell & Jackson|37.7951|-122.4097|PH>PCA PM>PCA
+Lucky Creation|Sutter & Stockton|37.7895|-122.4070|2>MTG
+Enjoy Vegetarian|Kearny & Jackson|37.7961|-122.4050|8>WSQ
+Enjoy Vegetarian|California & Kearny|37.7927|-122.4043|C>EMB
+Enjoy Vegetarian|Powell & Jackson|37.7951|-122.4097|PH>PCA PM>PCA
+Enjoy Vegetarian|Sutter & Kearny|37.7898|-122.4044|2>MTG
+Besharam|Connecticut & 25th St|37.7523|-122.3965|19>PTH
+House of Tadu|3rd St & Mission Rock|37.7728|-122.3897|T>CAL
+House of Tadu|4th St & Mission Bay North|37.7711|-122.3909|22>CHA
+House of Tadu|Bryant & 4th St|37.7790|-122.3987|8>MOS
+House of Tadu|Townsend & 7th St|37.7711|-122.4024|19>S7F
+House of Tadu|Connecticut & 17th St|37.7650|-122.3977|55>C18
+Good Mong Kok|Powell & Jackson|37.7951|-122.4097|PH>PCA PM>PCA
+Good Mong Kok|Sutter & Stockton|37.7895|-122.4070|2>MTG
+La Ciccia|C30|||36>M30
+La Ciccia|Miguel & Laidley|37.7378|-122.4282|35>DIH
+La Ciccia|Valencia & Cesar Chavez|37.7467|-122.4202|12>CCM
+La Ciccia|Diamond & Moffitt|37.7389|-122.4346|52>GLN
+Brenda's|Eddy & Polk|37.7831|-122.4190|19>GLK 31>PWL
+Abacá|Columbus & North Point|37.8055|-122.4176|28>WHF 30>HYB
+Abacá|Powell & North Point|37.8065|-122.4122|8>P39 39>P39
+Abacá|Union & Jones|37.7997|-122.4157|45>VNU`;
+
+let net = {}, atStop = {};      // the lines in this game: the main stops, plus the ones near its finish (see openStops)
 for (const [id, [kind, color, every, kmh, down, up, list]] of Object.entries(LINES)) {
   const pts = list.split(' ').map(s => STOPS[s] ? {id: s, p: [STOPS[s][1], STOPS[s][2]]} : {p: s.split(',').map(Number)});
   const stops = [], off = [], shape = [];      // shape[i] = points from stop i to stop i+1
@@ -310,7 +510,7 @@ const lineAt = (id, dir, i) => dir ? net[id].end - net[id].off[i] : net[id].off[
 const ride = (id, i, j) => Math.abs(net[id].off[j] - net[id].off[i]);
 
 /* on foot: the boy walks, the dog runs twice as fast. Only stops up to 16 minutes' walk away count as nearby. */
-const nearby = {};
+let nearby = {};
 for (const a in STOPS) nearby[a] = Object.keys(STOPS).filter(b => b !== a).map(b => [b, Math.max(1, Math.round(Math.hypot((STOPS[a][1] - STOPS[b][1]) * 111, (STOPS[a][2] - STOPS[b][2]) * 87.8) * 1.25 / 4.8 * 60))]).filter(q => q[1] <= 16).sort((x, y) => x[1] - y[1]);
 /* Each finish is a spot of its own, '@' and its number, reached on foot. A stop within a minute of it counts as being there (0). */
 const footMin = (a, b) => Math.round(Math.hypot((STOPS[a][1] - STOPS[b][1]) * 111, (STOPS[a][2] - STOPS[b][2]) * 87.8) * 1.25 / 4.8 * 60);
@@ -318,6 +518,37 @@ GOALS.forEach(([, label, , , lat, lon], n) => {
   const id = '@' + n, near = goalWalk[id] = {}, stops = Object.keys(STOPS).filter(s => s[0] !== '@'); STOPS[id] = [label, +lat, +lon];
   for (const s of stops) { const m = footMin(s, id); if (m <= 16) near[s] = m <= 1 ? 0 : m; }
 });
+/* the extra stops near each finish, and the lines with those stops put in */
+const kmOf = p => p.slice(1).reduce((km, q, n) => km + Math.hypot((q[0] - p[n][0]) * 111, (q[1] - p[n][1]) * 87.8), 0);
+const extras = {}, cities = {main: {net, atStop, nearby}};
+NEAR.split('\n').filter(Boolean).forEach((l, n) => {
+  const [goal, label, lat, lon, on] = l.split('|'), id = lat ? '+' + n : label; if (lat) STOPS[id] = [label, +lat, +lon];
+  GOALS.forEach((q, k) => { if (q[1] !== goal) return; (extras[k] ||= []).push({id, on: on.split(' ').map(s => s.split('>'))}); const m = footMin(id, '@' + k); if (m <= 16) goalWalk['@' + k][id] = m <= 1 ? 0 : m; });
+});
+function addStop(L, s, after) {              // the ride between the main stops on either side takes as long as before
+  const p = [STOPS[s][1], STOPS[s][2]], i = after === '^' ? -1 : L.stops.indexOf(after), last = L.stops.length - 1, main = q => q[0] !== '+' && !L.added.includes(q); L.added.push(s);
+  if (i < 0 || i === last) {                  // the line runs on past its last main stop
+    const e = L.stops[i < 0 ? 0 : last], shape = i < 0 ? [p, [STOPS[e][1], STOPS[e][2]]] : [[STOPS[e][1], STOPS[e][2]], p], m = Math.max(1, Math.round(kmOf(shape) * 1.15 / LINES[L.id][3] * 60));
+    if (i < 0) { L.stops.unshift(s); L.shape.unshift(shape); L.off = [0, ...L.off.map(t => t + m)]; } else { L.stops.push(s); L.shape.push(shape); L.off.push(L.off[last] + m); }
+  } else {
+    let best = null;
+    for (let k = i; k < last && (k === i || !main(L.stops[k])); k++) L.shape[k].slice(1).forEach((b, n) => { const a = L.shape[k][n], d = kmOf([a, p, b]) - kmOf([a, b]); if (!best || d < best.d) best = {d, k, n}; });
+    const {k, n} = best, q = L.shape[k], a = [...q.slice(0, n + 1), p], b = [p, ...q.slice(n + 1)], m = L.off[k + 1] - L.off[k], m1 = Math.max(1, Math.min(m - 1, Math.round(m * kmOf(a) / (kmOf(a) + kmOf(b))))), more = Math.max(0, 2 - m);
+    L.stops.splice(k + 1, 0, s); L.shape.splice(k, 1, a, b); L.off = [...L.off.slice(0, k + 1), L.off[k] + m1, ...L.off.slice(k + 1).map(t => t + more)];
+  }
+  L.end = L.off[L.off.length - 1];
+}
+function openStops(goal) {                   // switch to the stops for a game with this finish
+  const c = cities[extras[goal] ? goal : 'main'] ||= (() => {
+    const {net: N, nearby: B} = cities.main, net = {...N}, atStop = {}, nearby = {...B}, fresh = extras[goal].map(x => x.id).filter(s => !B[s]);
+    for (const {id, on} of extras[goal]) for (const [line, after] of on) { if (net[line] === N[line]) net[line] = {...N[line], stops: [...N[line].stops], off: [...N[line].off], shape: [...N[line].shape], added: []}; addStop(net[line], id, after); }
+    for (const id in net) net[id].stops.forEach((s, i) => (atStop[s] ||= []).push([id, i]));
+    for (const s of fresh) { nearby[s] = []; for (const b in nearby) { const m = Math.max(1, footMin(s, b)); if (b === s || m > 16) continue; nearby[s] = [...nearby[s], [b, m]]; nearby[b] = [...nearby[b], [s, m]]; } }
+    for (const s in nearby) if (nearby[s] !== B[s]) nearby[s].sort((x, y) => x[1] - y[1]);
+    return {net, atStop, nearby};
+  })();
+  ({net, atStop, nearby} = c);
+}
 const walkMin = (a, b) => b[0] === '@' ? goalWalk[b][a] : nearby[a].find(q => q[0] === b)?.[1];
 const isThere = (p, s) => s === p.to || goalWalk[p.to][s] === 0;
 
@@ -341,7 +572,7 @@ const board = (tt, s, t) => { const out = [];
   return out.sort((a, b) => a.dep - b.dep || (a.id > b.id ? 1 : -1)); };
 
 /* ---------- one game ---------- */
-function newGame(p) { return {p, tt: timetable(p.seed), t: 0, at: p.from, log: [], on: null, dog: [{stay: p.from, from: p.head, to: Infinity}], rides: 0, over: null}; }
+function newGame(p) { openStops(p.goal); return {p, tt: timetable(p.seed), t: 0, at: p.from, log: [], on: null, dog: [{stay: p.from, from: p.head, to: Infinity}], rides: 0, over: null}; }
 /* the dog's day is a list of {stay, from, to} and {id, i, j, dep, arr} entries in time order */
 function dogMeets(g, stop, t0, t1 = Infinity) {      // first minute in [t0,t1] when the dog is at this stop
   let best = Infinity;
@@ -391,6 +622,7 @@ function getOff(g, j) {
 function play(p, path) { const g = newGame(p); for (const [id, dir, j] of path) { if (id === 'W') walkTo(g, j); else { takeBus(g, id, dir); if (g.over) break; getOff(g, j); } if (g.over) break; } return g; }
 /* finds a good trip that gets past the dog. For each stop it keeps only arrivals that are earlier, or further ahead of him, than the others. */
 function solve(p, maxRides = 4) {
+  openStops(p.goal);
   const tt = timetable(p.seed), kept = {}, memo = {}; let front = [{s: p.from, t: 0, d: p.head, n: 0, last: null, path: []}], win = null;
   const chase = (a, b, d) => memo[a + b + '/' + d] ??= dogRide(tt, a, b, d).arr;
   const reach = (u, s, t, step, last, out) => {
@@ -435,7 +667,7 @@ function daily(y, m, d) {
   const w = new Date(Date.UTC(y, m - 1, d)).getUTCDay(), level = w === 0 || w > 4 ? 3 : 2, goal = order[n % size];
   return makePuzzle(n, level, 5, goal) || makePuzzle(n, 5 - level, 5, goal);
 }
-if (typeof module !== 'undefined') module.exports = {goalWalk, GOALS, daily, walkTo, walkMin, nearby, play, STOPS, LINES, net, atStop, solve, makePuzzle, newGame, takeBus, getOff, board, dogHere, hops, PLACES, dogRide, timetable, ride};
+if (typeof module !== 'undefined') module.exports = {get net() { return net; }, get atStop() { return atStop; }, get nearby() { return nearby; }, openStops, NEAR, goalWalk, GOALS, daily, walkTo, walkMin, play, STOPS, LINES, solve, makePuzzle, newGame, takeBus, getOff, board, dogHere, hops, PLACES, dogRide, timetable, ride};
 </script>
 <script>
 /* Come to the Valley: every drawing. Characters stand with their feet at the bottom of their box. */
@@ -536,13 +768,13 @@ const svg = $('svg');
 const LAKE = [[37.7285,-122.4945],[37.7262,-122.4915],[37.7175,-122.4875],[37.7135,-122.4935],[37.7165,-122.4985],[37.7190,-122.4940],[37.7225,-122.4965]];
 const ISLAND = [[37.8312,-122.3775],[37.8318,-122.3700],[37.8262,-122.3640],[37.8180,-122.3655],[37.8155,-122.3660],[37.8130,-122.3610],[37.8085,-122.3610],[37.8080,-122.3680],[37.8120,-122.3715],[37.8160,-122.3700],[37.8190,-122.3745]];
 const at = (la, lo) => X(lo).toFixed(1) + ' ' + Y(la).toFixed(1), tower = (la, lo, h) => `<path d="M${X(lo)} ${Y(la)}v${-h}M${X(lo) + 5} ${Y(la)}v${-h}m-5 6h5" stroke="#c4473a" stroke-width="3"/>`;
-const streets = new Set(); for (const L of Object.values(net)) if (L.id !== '25') for (const p of L.shape) for (let n = 1; n < p.length; n++) { const a = at(...p[n - 1]), b = at(...p[n]); streets.add(a < b ? a + 'L' + b : b + 'L' + a); }
+const streetPath = () => { const streets = new Set(); for (const L of Object.values(net)) if (L.id !== '25') for (const p of L.shape) for (let n = 1; n < p.length; n++) { const a = at(...p[n - 1]), b = at(...p[n]); streets.add(a < b ? a + 'L' + b : b + 'L' + a); } return 'M' + [...streets].join('M'); };
 svg.innerHTML = `<g stroke="var(--shore)" stroke-width="16" stroke-linejoin="round"><polygon points="${poly(COAST)}" fill="var(--land)"/><polygon points="${poly(ISLAND)}" fill="var(--land)"/></g>
 <path d="M${at(37.7885, -122.3890)}L${at(37.8095, -122.3660)}L${at(37.8175, -122.3400)}" stroke="#8d949b" stroke-width="5" fill="none"/>
 <path d="M${at(37.8095, -122.4777)}L${at(37.8400, -122.4795)}" stroke="#c4473a" stroke-width="6" fill="none"/>${tower(37.8140, -122.4783, 26)}${tower(37.8245, -122.4789, 26)}
 <polygon points="${poly(COAST)}" fill="var(--land)"/><polygon points="${poly(ISLAND)}" fill="var(--land)"/>${PARKS.map(p => `<polygon points="${poly(p)}" fill="var(--park)" stroke="var(--park)" stroke-width="5" stroke-linejoin="round"/>`).join('')}
 <polygon points="${poly(LAKE)}" fill="var(--water)" stroke="var(--water)" stroke-width="5" stroke-linejoin="round"/>
-<path d="M${[...streets].join('M')}" stroke="var(--street)" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linecap="round" fill="none"/>
+<path id="streets" d="${streetPath()}" stroke="var(--street)" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linecap="round" fill="none"/>
 ${TREES.map(([a, b]) => `<g transform="translate(${X(b)} ${Y(a)})"><path d="M0 0v-6" stroke="#7a5b3c" stroke-width="2.5"/><circle cy="-11" r="6.500" fill="#6f9f5c"/><circle cx="5" cy="-7" r="4.500" fill="#83b16f"/></g>`).join('')}
 ${LANDMARKS.map(([a, b, d]) => `<g transform="translate(${X(b)} ${Y(a)})">${d}</g>`).join('')}
 <g id="g-line" fill="none" stroke-linejoin="round" stroke-linecap="round"></g><g id="g-pins"></g><g id="g-who"></g><g id="g-dots"></g>`;
@@ -584,17 +816,17 @@ const seen = (id, dir, i) => ink(road(pts(id, i, dir ? 0 : net[id].stops.length 
 let mode = 'day', pr = null, puz, g, pick, now, busy = 0, playing = false, skip = false, boy, dog, shown, mem = null;
 const day = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
 /* today's one try is saved in this browser after every move, before it plays out, so reloading can't take a move back */
-const KEY = 'valley-v4', load = () => { try { mem = JSON.parse(localStorage.getItem(KEY)) || mem; } catch {} return mem && mem.day === day() ? mem.log : []; };
+const KEY = 'valley-v5', load = () => { try { mem = JSON.parse(localStorage.getItem(KEY)) || mem; } catch {} return mem && mem.day === day() ? mem.log : []; };
 const keep = () => {
   if (mode === 'day') { mem = {day: puz.day, log: g.log}; try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch {} } else pr.log = g.log;
-  window.claude?.hot?.snapshot(() => ({v: 7, mode, pr}));
+  window.claude?.hot?.snapshot(() => ({v: 8, mode, pr}));
 };
 function enter(m) {
   mode = m; if (m === 'day') { const d = new Date(); puz = {...daily(d.getFullYear(), d.getMonth() + 1, d.getDate()), day: day()}; return start(load()); }
   pr ||= {seed: Math.floor(Math.random() * 1e9), log: []}; puz = makePuzzle(pr.seed, 2 + pr.seed % 2, 5); start(pr.log);
 }
 function start(path = []) {
-  busy++; playing = false; g = newGame(puz); pick = null; shown = ''; for (const m of [...marks]) drop(m); $('g-line').innerHTML = '';
+  busy++; playing = false; g = newGame(puz); pick = null; shown = ''; for (const m of [...marks]) drop(m); $('g-line').innerHTML = ''; $('streets').setAttribute('d', streetPath());
   mark('g-pins', `<path d="M0-26h7v14H0zM14-26h7v14h-7z" fill="#e2392c"/><path d="M7-26h7v14H7z" fill="#fff"/><path d="M0-26H21L17-19L21-12H0z" fill="none" stroke="${INK}" stroke-width="1.600" stroke-linejoin="round"/><path d="M0 0V-28" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`, ...XY(puz.to)).edge = true;
   dog = mark('g-who', '', 0, 0); boy = mark('g-who', boyPic, ...XY(puz.from));
   for (const [id, dir, j] of path) {
@@ -710,7 +942,7 @@ $('pals').innerHTML = `<svg viewBox="0 0 260 112" style="width:240px;max-width:1
 $('b-how').onclick = () => $('how').showModal(); $('how-x').onclick = () => $('how').close(); $('how').onclick = e => { if (e.target === $('how')) $('how').close(); };
 $('b-day').onclick = () => enter('day'); $('b-pr').onclick = () => enter('practice');
 document.addEventListener('visibilitychange', () => { if (!document.hidden && mode === 'day' && puz.day !== day()) enter('day'); });
-const boot = d => { if (d?.v === 7) pr = d.pr; enter(d?.v === 7 && d.mode === 'practice' ? 'practice' : 'day');
+const boot = d => { if (d?.v === 8) pr = d.pr; enter(d?.v === 8 && d.mode === 'practice' ? 'practice' : 'day');
   let met = false; try { met = localStorage.getItem('valley-met'); localStorage.setItem('valley-met', '1'); } catch {} if (!met && !g.log.length) $('how').showModal(); };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
 }
