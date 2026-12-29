@@ -917,14 +917,15 @@ function finish() {
   const o = g.over;
   $('panel').innerHTML = `<h2>${o.win ? `${big(spot()[1])}, ${tally()}` : o.how === 'foot' ? `Tock caught you walking to ${name(o.to)}` : o.how === 'aboard' ? `Tock got on at ${name(g.at)}` : o.how === 'beaten' ? `Tock beat you to ${name(g.at)}` : `Tock caught you at ${name(g.at)}`}</h2>
   <p>${o.win ? '' : tally() + '. '}${o.win ? `Tock got there ${o.lead ? count(o.lead, 'minute') + ' later' : 'at the same time'} and ate the treat.` : 'He ate the treat.'}</p>${street(`${boySvg(238, 46, 104, 'up')}${o.win ? treatSvg(296, 82, 30) : ''}<g class="leap run">${o.win ? '' : treatSvg(232, 84, 28)}${tockSvg(o.win ? 104 : 90, 78, 148)}</g>${o.win ? `<g><path d="M96 8h136q8 0 8 8v18q0 8-8 8h-4l14 14-32-14H96q-8 0-8-8V16q0-8 8-8z" fill="#fff" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><text x="164" y="30" text-anchor="middle" font-size="15" font-weight="700" fill="${INK}">Come to the valley!</text></g>` : ''}`)}
-  ${mode === 'day' ? '<p>New puzzle tomorrow.</p><button class="act" data-do="copy">Copy result</button>' : '<button class="act" data-do="more">New puzzle</button><button class="act" data-do="again">Same one again</button>'}<p id="text"></p>`;
+  ${mode === 'day' ? '<p>New puzzle tomorrow.</p><button class="act" data-do="share">Share result</button>' : '<button class="act" data-do="more">New puzzle</button><button class="act" data-do="again">Same one again</button>'}<p id="text"></p>`;
 }
 const acts = {
   all() { showAll = true; const top = $('panel').scrollTop; list(board(g.tt, g.at, g.t), dogHere(g)); $('panel').scrollTop = top; },
   back() { g.on = null; pick = null; draw(); }, again() { start(); keep(); }, more() { pr = null; enter('practice'); },
-  async copy(b) {
+  async share(b) {
     const o = g.over, rides = g.log.filter(q => q[0] === 'W' || q[2] != null).map(([id]) => id === 'W' ? '🚶' : net[id].kind === 'cable' ? '🚃' : net[id].kind === 'train' ? '🚋' : '🚌').join('');
     const t = `Come to the Valley, ${new Date().toLocaleDateString('en-US', {month: 'short', day: 'numeric'})}\n📍 ${name(puz.from)}\n🏁 ${big(spot()[1])} ${spot()[3]}\n${rides}${o.win ? '🦴' : '💥🐕'}\n${o.win ? `⏱️ ${tally()}\n🐕 Tock was ${count(o.lead, 'minute')} behind` : `🐕 Tock caught me after ${tally()}`}${pageLink() && '\n' + pageLink()}`;
+    if (navigator.share) try { return await navigator.share({text: t}); } catch (e) { if (e.name === 'AbortError') return; }  // closed the share sheet; anything else falls back to copying
     try { await navigator.clipboard.writeText(t); b.textContent = 'Copied'; } catch { $('text').style.whiteSpace = 'pre-line'; $('text').textContent = t; }
   }
 };
