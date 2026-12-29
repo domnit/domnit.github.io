@@ -9,7 +9,7 @@
 <style>
 @font-face{font-family:Lexend;font-weight:500;src:url(data:font/woff2;base64,/*F500*/)}
 @font-face{font-family:Lexend;font-weight:700;src:url(data:font/woff2;base64,/*F700*/)}
-:root{color-scheme:light dark;--tray:light-dark(#fff,#1b2126);--ink:light-dark(#1d2b36,#f1f5f7);--soft:light-dark(#edf1f3,#2c353c)}
+:root{color-scheme:light dark;--tray:light-dark(#fff,#1b2126);--ink:light-dark(#1d2b36,#f1f5f7);--soft:light-dark(#edf1f3,#2c353c);--tire:light-dark(#1d2b36,#7d8b95)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--tray)}
@@ -27,19 +27,13 @@ h1{font-size:22px;font-weight:700;line-height:1.15;text-align:center;text-wrap:b
 #vars button[aria-pressed=true]{background:var(--c);color:#fff}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
 button:focus{outline:none}button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-#lines{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding:16px 16px 20px}
+#lines{display:flex;align-items:center;gap:4px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding:12px 12px 14px}
 #lines::-webkit-scrollbar{display:none}
-#lines button{position:relative;flex:none;height:60px;min-width:68px;padding:0 10px;scroll-snap-align:center;background:var(--c);color:#fff;font-weight:700;font-size:26px;transition:transform .2s}
-.m{border-radius:50%;width:60px;min-width:60px!important;font-size:30px!important}
-.b,.c{height:54px!important;margin-bottom:6px;border-radius:14px 14px 8px 8px}
-/* buses get wheels, cable cars get a roof */
-.b::before,.b::after{content:"";position:absolute;bottom:-6px;width:13px;height:13px;border-radius:50%;background:var(--ink);border:3px solid var(--tray)}
-.b::before,.b::after{width:17px;height:17px;bottom:-8px}
-.b::before{left:9px}.b::after{right:9px}
-.c{border-radius:4px 4px 10px 10px;height:50px!important;margin-top:4px}
-.c::before{content:"";position:absolute;left:-5px;right:-5px;top:-5px;height:9px;border-radius:6px 6px 2px 2px;background:inherit;filter:brightness(.8)}
-.on #lines button{opacity:.38}.on #lines #more{opacity:1}.on #lines button[aria-pressed=true]{opacity:1;transform:scale(1.12)}
-#more{background:var(--soft)!important;color:var(--ink)!important}
+#lines button{flex:none;width:68px;height:76px;scroll-snap-align:center;border-radius:16px;transition:transform .2s}
+#lines svg{display:block}
+#lines text{fill:#fff;font:700 26px Lexend,system-ui,sans-serif;text-anchor:middle}
+.on #lines button{opacity:.38}.on #lines #more{opacity:1}.on #lines button[aria-pressed=true]{opacity:1;transform:scale(1.09)}
+#lines #more{width:60px;height:60px;margin:0 4px;border-radius:50%;font-weight:700;font-size:30px;background:var(--soft);color:var(--ink)}
 dialog{margin:auto;width:min(360px,calc(100vw - 32px));max-height:calc(100% - 32px);overflow:auto;border:0;border-radius:24px;padding:22px 22px 24px;background:var(--tray);color:var(--ink);font-size:16px;line-height:1.4}
 dialog::backdrop{background:#0b1a24;opacity:.45}
 dialog h2{font-size:22px;line-height:44px;margin-right:44px}
@@ -460,13 +454,21 @@ let leaving=null;
 const active=()=>sel&&sel!==leaving?sel:null;
 function choose(v,s){leaving=null;select(v,s)}
 function center(b){const c=$('lines');c.scrollTo({left:b.offsetLeft-(c.clientWidth-b.offsetWidth)/2,behavior:still.matches?'auto':'smooth'})}
+// Badges: every vehicle seen from the front, centered on x=0, with its letter on the same baseline.
+const LAMP='#ffe27a',DARK='var(--tire)',both=f=>[-1,1].map(s=>`<g transform="scale(${s} 1)">${f}</g>`).join('');
+const steel=both(`<path d="M11.500 60h10.500v13q0 1.500-1.500 1.500h-6.500v1.500q0 1-1 1h-.5q-1 0-1-1z" fill="${DARK}"/>`); // narrow wheel, small lip inside
+const FRONT={
+  m:`${steel}<path d="M-29 59V32q0-22 22-22h14q22 0 22 22v27q0 9-9 9h-40q-9 0-9-9z" fill="var(--c)"/>${both(`<circle cx="18" cy="58" r="4.500" fill="${LAMP}"/>`)}<path d="M-7 58h14" stroke="#fff" stroke-opacity=".55" stroke-width="3"/>`,
+  c:`${steel}<rect x="-16" y="4" width="32" height="8" rx="3" fill="#6e4822"/><rect x="-26" y="14" width="52" height="50" rx="5" fill="var(--c)"/><path d="M-33 19v-3q0-7 9-7h48q9 0 9 7v3z" fill="#6e4822"/><circle cy="56" r="5.500" fill="${LAMP}"/><rect x="-30" y="63" width="60" height="6" rx="3" fill="#6e4822"/>`,
+  b:`${both(`<rect x="10.500" y="58" width="13" height="18" rx="4" fill="${DARK}"/><rect x="24" y="21" width="8" height="14" rx="3" fill="${DARK}"/>`)}<rect x="-28" y="10" width="56" height="58" rx="9" fill="var(--c)"/>${both(`<rect x="11" y="55" width="12" height="7" rx="3" fill="${LAMP}"/>`)}`,
+};
 $('lines').append(...LINES.map(l=>{
-  const b=document.createElement('button');b.className=l.k;b.textContent=l.id==='CA'?'C':l.id;b.style.setProperty('--c',l.c);
+  const b=document.createElement('button');b.innerHTML=`<svg width="68" height="76" viewBox="-34 3 68 76" aria-hidden="true">${FRONT[l.k]}<text y="46">${l.id==='CA'?'C':l.id}</text></svg>`;b.style.setProperty('--c',l.c);
   b.setAttribute('aria-label',`${l.id} ${l.n}`);b.setAttribute('aria-pressed',false);b.l=l;l.btn=b;
   b.onclick=()=>{const s=active();s&&s.line===l?clear():choose(l.v[0])};return b;
 }));
 const more=document.createElement('button'),card=$('card');
-more.id='more';more.className='m';more.textContent='i';more.setAttribute('aria-label','About this map');more.setAttribute('aria-haspopup','dialog');more.onclick=()=>{card.querySelector('details').open=false;card.showModal()};$('lines').append(more);
+more.id='more';more.textContent='i';more.setAttribute('aria-label','About this map');more.setAttribute('aria-haspopup','dialog');more.onclick=()=>{card.querySelector('details').open=false;card.showModal()};$('lines').append(more);
 $('out').onclick=clear;
 $('shut').onclick=()=>card.close();
 card.addEventListener('click',e=>{if(e.target!==card)return;const b=card.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)card.close()});
