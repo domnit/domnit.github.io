@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Muni map</title>
-<meta name="claude:search" content="An interactive map of every San Francisco Muni line: Metro trains, cable cars and buses, with parks and landmarks. Tap a line or its badge in the bottom carousel to light it up and zoom to the whole route; pick Rapid, Express, Owl or Bus versions. A lit line shows every stop, and street and stop names appear when zoomed in; an info card at the end of the carousel explains the colors. Pale land, blue water, thin colorful lines. Kid-friendly transit map, subway map, bus map.">
+<meta name="claude:search" content="An interactive map of every San Francisco Muni line: Metro trains, streetcars, cable cars and buses, with parks and landmarks. Tap a line or its badge in the bottom carousel to light it up and zoom to the whole route; pick Rapid, Express, Owl or Bus versions. A lit line shows every stop, and street and stop names appear when zoomed in; an info card at the end of the carousel explains the colors. Pale land, blue water, thin colorful lines. Kid-friendly transit map, subway map, bus map.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <!-- Data sources and the license notice are in the info card. Font: Lexend (SIL OFL). -->
 <style>
 @font-face{font-family:Lexend;font-weight:500;src:url(data:font/woff2;base64,/*F500*/)}
 @font-face{font-family:Lexend;font-weight:700;src:url(data:font/woff2;base64,/*F700*/)}
-:root{color-scheme:light dark;--tray:light-dark(#fff,#1b2126);--ink:light-dark(#1d2b36,#f1f5f7);--soft:light-dark(#edf1f3,#2c353c);--tire:light-dark(#1d2b36,#7d8b95)}
+:root{color-scheme:light dark;--tray:light-dark(#fff,#1b2126);--ink:light-dark(#1d2b36,#f1f5f7);--soft:light-dark(#edf1f3,#2c353c);--tire:light-dark(#1d2b36,#56636d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--tray)}
@@ -70,7 +70,7 @@ details p{font-size:13px;margin-top:0}details p+p{margin-top:8px}
   </details>
 </dialog>
 <script>
-// Each line: id, name, color, kind (m metro, c cable car, b bus), v = versions.
+// Each line: id, name, color, kind (m metro, s streetcar, c cable car, b bus), v = versions.
 // streets: [name, paths], longest first. t = the streets a version runs along.
 // Each version: b = both directions, o = outbound only, i = inbound only (encoded paths, 2 m grid), e = end stops.
 const DATA=/*DATA*/;
@@ -455,10 +455,11 @@ const active=()=>sel&&sel!==leaving?sel:null;
 function choose(v,s){leaving=null;select(v,s)}
 function center(b){const c=$('lines');c.scrollTo({left:b.offsetLeft-(c.clientWidth-b.offsetWidth)/2,behavior:still.matches?'auto':'smooth'})}
 // Badges: every vehicle seen from the front, centered on x=0, with its letter on the same baseline.
-const LAMP='#ffe27a',DARK='var(--tire)',both=f=>[-1,1].map(s=>`<g transform="scale(${s} 1)">${f}</g>`).join('');
-const steel=both(`<path d="M11.500 60h10.500v13q0 1.500-1.500 1.500h-6.500v1.500q0 1-1 1h-.5q-1 0-1-1z" fill="${DARK}"/>`); // narrow wheel, small lip inside
+const LAMP='#ffe27a',DARK='var(--tire)',STEEL='#94a2ac',both=f=>[-1,1].map(s=>`<g transform="scale(${s} 1)">${f}</g>`).join('');
+const steel=both(`<path d="M11.500 60h10.500v13q0 1.500-1.500 1.500h-6.500v1.500q0 1-1 1h-.5q-1 0-1-1z" fill="${STEEL}"/>`); // narrow wheel, small lip inside
 const FRONT={
   m:`${steel}<path d="M-29 59V32q0-22 22-22h14q22 0 22 22v27q0 9-9 9h-40q-9 0-9-9z" fill="var(--c)"/>${both(`<circle cx="18" cy="58" r="4.500" fill="${LAMP}"/>`)}<path d="M-7 58h14" stroke="#fff" stroke-opacity=".55" stroke-width="3"/>`,
+  s:`${steel}<path d="M-28 60V29q0-18 18-18h20q18 0 18 18v31q0 8-8 8h-40q-8 0-8-8z" fill="var(--c)"/><path d="M-26 19Q-22 11-10 11H10Q22 11 26 19z" fill="#f0ddb2" stroke="#f0ddb2"/><path d="M-28 54.500h56v5h-56z" fill="#f0ddb2"/><circle cy="57" r="6.500" fill="${LAMP}" stroke="var(--c)" stroke-width="2"/>`,
   c:`${steel}<rect x="-16" y="4" width="32" height="8" rx="3" fill="#6e4822"/><rect x="-26" y="14" width="52" height="50" rx="5" fill="var(--c)"/><path d="M-33 19v-3q0-7 9-7h48q9 0 9 7v3z" fill="#6e4822"/><circle cy="56" r="5.500" fill="${LAMP}"/><rect x="-30" y="63" width="60" height="6" rx="3" fill="#6e4822"/>`,
   b:`${both(`<rect x="10.500" y="58" width="13" height="18" rx="4" fill="${DARK}"/><rect x="24" y="21" width="8" height="14" rx="3" fill="${DARK}"/>`)}<rect x="-28" y="10" width="56" height="58" rx="9" fill="var(--c)"/>${both(`<rect x="11" y="55" width="12" height="7" rx="3" fill="${LAMP}"/>`)}`,
 };

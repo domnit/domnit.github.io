@@ -292,7 +292,7 @@ for f in fams.values():
     for v in f['v']: v['t']=[i for i,(T,q,_) in enumerate(STREETS) if q in on[v['id']]]
 print({k:[STREETS[i][1] for i in v['t']] for f in fams.values() for v in f['v'] for k in [v['id']] if k in('N','1','37','M','8BX','56')})
 # ---------- colours: neighbours should differ ----------
-COL={'F':'#A8862B','J':'#A96614','K':'#437C93','L':'#942D83','M':'#008547','N':'#005B95','T':'#BF2B45','CA':'#8A5A2B','PH':'#8A5A2B','PM':'#8A5A2B'}
+COL={'F':'#1F5F45','J':'#A96614','K':'#437C93','L':'#942D83','M':'#008547','N':'#005B95','T':'#BF2B45','CA':'#8A5A2B','PH':'#8A5A2B','PM':'#8A5A2B'}
 PAL=['#D6336C','#7B4FC9','#0E8F83','#4C9A2A','#C0392B','#3F51B5','#A0522D','#B5349B','#5B7083','#8A8D0F']
 order=[f for f in fams if f not in COL]
 near={f:unary_union([allg[v['id']] for v in fams[f]['v']]) for f in fams}
@@ -306,7 +306,7 @@ RAIL=list('FJKLMNT')+['CA','PH','PM']
 num=lambda f:int(''.join(c for c in f if c.isdigit()))
 keys=RAIL+sorted(order,key=num)
 for f in fams.values(): f['v'].sort(key=lambda v:['Train','Streetcar','Local','Rapid','Express','A Express','B Express','Bus','Owl'].index(v['n']))
-out=[{'id':f,'n':fams[f]['n'],'c':COL[f],'k':'m' if f in'FJKLMNT' else 'c' if f in RAIL else 'b','v':fams[f]['v']} for f in keys]
+out=[{'id':f,'n':fams[f]['n'],'c':COL[f],'k':'s' if f=='F' else 'm' if f in'JKLMNT' else 'c' if f in RAIL else 'b','v':fams[f]['v']} for f in keys]
 
 base=json.load(open('base.json'))   # land, parks and lakes: made by base_map.py
 print(sum(len(q[1]) for f in out for v in f['v'] for q in v['s']),'stops',len(NAMES),'names',[n for n in NAMES if ' & ' in n][:40],max(NAMES,key=len))
